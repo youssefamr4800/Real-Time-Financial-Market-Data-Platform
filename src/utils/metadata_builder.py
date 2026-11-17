@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone
 import uuid
 
@@ -12,23 +13,29 @@ class MetadataBuilder:
     ):
         self.source = source
         self.endpoint = endpoint
-
-        # Generate one ID for the entire ingestion batch.
         self.batch_id = batch_id or str(uuid.uuid4())
 
     def build(
         self,
-        symbol: str,
+        symbol: str | None = None,
+        category: str | None = None,
         event_timestamp: str | None = None
     ) -> dict:
 
-        ingestion_timestamp = datetime.now(timezone.utc).isoformat()
-
-        return {
+        metadata = {
             "source": self.source,
             "endpoint": self.endpoint,
-            "symbol": symbol,
             "batch_id": self.batch_id,
-            "ingestion_timestamp": ingestion_timestamp,
+            "ingestion_timestamp": datetime.now(
+                timezone.utc
+            ).isoformat(),
             "event_timestamp": event_timestamp
         }
+
+        if symbol is not None:
+            metadata["symbol"] = symbol
+
+        if category is not None:
+            metadata["category"] = category
+
+        return metadata

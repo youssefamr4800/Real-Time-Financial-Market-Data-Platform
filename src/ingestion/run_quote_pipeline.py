@@ -56,13 +56,15 @@ def main():
     client = FinnhubClient(api_key=api_key)
 
     try:
+        logger.info("Starting stock quote pipeline")
+
         # Initialize extractor
         quote_extractor = QuoteExtractor(client)
 
         # Initialize validator
         quote_validator = QuoteValidator()
 
-        # Configure reusable ingestion runner
+        # Configure ingestion runner
         runner = IngestionRunner(
             source="finnhub",
             endpoint="quote",
@@ -72,22 +74,9 @@ def main():
         )
 
         # Execute ingestion
-        records = runner.run(symbols)
+        runner.run(symbols)
 
-        # Display summary
-        valid_records = sum(
-            1 for record in records
-            if record.get("quality", {}).get("is_valid", False)
-        )
-
-        invalid_records = len(records) - valid_records
-
-        print("\n========== INGESTION SUMMARY ==========")
-        print(f"Configured symbols: {len(symbols)}")
-        print(f"Extracted records: {len(records)}")
-        print(f"Valid records: {valid_records}")
-        print(f"Invalid records: {invalid_records}")
-        print("=======================================")
+        logger.info("Stock quote pipeline finished")
 
     finally:
         client.close()
