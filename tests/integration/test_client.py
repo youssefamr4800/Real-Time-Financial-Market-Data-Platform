@@ -1,9 +1,6 @@
-
 import os
 from dotenv import load_dotenv
-
-from finnhub_client import FinnhubClient
-
+from src.ingestion.finnhub_client import FinnhubClient
 
 load_dotenv()
 
