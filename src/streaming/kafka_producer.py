@@ -47,6 +47,10 @@ class KafkaProducer:
 
     def flush(self):
         remaining = self.producer.flush(timeout=10)
-
         if remaining > 0:
-            logger.warning("%s messages were not delivered", remaining)
+            logger.warning(
+                "%s messages were not delivered",
+                remaining
+            )
+
+        return remaining

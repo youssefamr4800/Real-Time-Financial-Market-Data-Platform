@@ -47,14 +47,26 @@ class KafkaConsumer:
                 message.offset()
             )
 
-            return trade
+            return {
+                "trade": trade,
+                "message": message
+            }
 
         except (json.JSONDecodeError, UnicodeDecodeError):
             logger.exception("Failed to deserialize Kafka message")
             raise
 
-    def commit(self):
-        self.consumer.commit(asynchronous=False)
+    def commit_message(self, message):
+        self.consumer.commit(
+            message=message,
+            asynchronous=False
+        )
+
+        logger.info(
+            "Offset committed | Partition: %s | Next offset: %s",
+            message.partition(),
+            message.offset() + 1
+        )
 
     def close(self):
         self.consumer.close()
