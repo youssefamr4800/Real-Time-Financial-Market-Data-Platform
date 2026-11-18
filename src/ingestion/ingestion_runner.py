@@ -6,9 +6,13 @@ import requests
 
 from src.utils.metadata_builder import MetadataBuilder
 from src.storage.jsonl_writer import JSONLWriter
+from src.storage.s3_storage import S3Storage
+from src.storage.upload_manifest import UploadManifest
 
 
 logger = logging.getLogger(__name__)
+
+S3_BUCKET_NAME = "financial-market-data-youssef-2026"
 
 
 class IngestionRunner:
@@ -29,6 +33,12 @@ class IngestionRunner:
 
         self.writer = JSONLWriter()
 
+        self.s3_storage = S3Storage(
+            bucket_name=S3_BUCKET_NAME
+        )
+
+        self.upload_manifest = UploadManifest()
+
         self.metadata_builder = MetadataBuilder(
             source=source,
             endpoint=endpoint
@@ -38,13 +48,15 @@ class IngestionRunner:
 
         records = []
 
-        # Initialize ingestion counters
         extracted_count = 0
         failed_count = 0
         valid_count = 0
         invalid_count = 0
 
-        logger.info("Starting ingestion for dataset: %s", self.dataset)
+        logger.info(
+            "Starting ingestion for dataset: %s",
+            self.dataset
+        )
 
         for symbol in symbols:
 
@@ -90,7 +102,7 @@ class IngestionRunner:
                 "data": data
             }
 
-            # 5. Validate if a validator was provided
+            # 5. Validate the record
             if self.validator:
 
                 quality = self.validator.validate(record)
@@ -108,22 +120,67 @@ class IngestionRunner:
                     )
 
             else:
-                # No validator means we cannot classify validity.
                 valid_count += 1
 
             records.append(record)
 
-        # 6. Save records
+        # 6. Save records locally and upload them to S3
         if records:
 
-            file_path = (
+            batch_id = self.metadata_builder.batch_id
+
+            # Local storage
+            local_file_path = (
                 f"data/raw/{self.dataset}/"
-                f"batch_{self.metadata_builder.batch_id}.jsonl"
+                f"batch_{batch_id}.jsonl"
             )
 
-            self.writer.write_records(file_path, records)
+            self.writer.write_records(
+                local_file_path,
+                records
+            )
 
-            logger.info("File saved: %s", file_path)
+            logger.info(
+                "Local file saved: %s",
+                local_file_path
+            )
+
+            # S3 storage
+            s3_object_key = (
+                f"raw/{self.dataset}/"
+                f"batch_{batch_id}.jsonl"
+            )
+
+            try:
+                self.s3_storage.upload_jsonl(
+                    records=records,
+                    object_key=s3_object_key
+                )
+
+                logger.info(
+                    "S3 file location: s3://%s/%s",
+                    S3_BUCKET_NAME,
+                    s3_object_key
+                )
+
+            except Exception:
+                logger.exception(
+                    "S3 upload failed for dataset: %s, batch_id: %s",
+                    self.dataset,
+                    batch_id
+                )
+
+                # Register failed upload for later recovery.
+                self.upload_manifest.add_pending(
+                    file_path=local_file_path,
+                    object_key=s3_object_key,
+                    dataset=self.dataset
+                )
+
+                logger.warning(
+                    "Batch registered for S3 recovery: %s",
+                    s3_object_key
+                )
 
         # 7. Display ingestion summary
         logger.info("=" * 15 + " INGESTION SUMMARY " + "=" * 15)
