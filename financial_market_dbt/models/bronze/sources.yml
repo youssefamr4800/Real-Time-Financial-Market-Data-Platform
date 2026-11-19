@@ -1,0 +1,18 @@
+
+version: 2
+
+sources:
+  - name: finnhub
+    description: Raw financial market data ingested from Finnhub and stored in Redshift Bronze.
+    schema: bronze
+
+    tables:
+      - name: stock_quotes
+      - name: company_profiles
+      - name: basic_financials
+      - name: earnings
+      - name: recommendations
+      - name: company_peers
+      - name: company_news
+      - name: general_news
+      - name: stock_trades
