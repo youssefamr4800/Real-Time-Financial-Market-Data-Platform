@@ -1,0 +1,25 @@
+
+snapshots:
+  - name: company_profiles_snapshot
+    description: >
+      Tracks historical changes to descriptive company profile
+      attributes using SCD Type 2.
+
+    relation: ref('stg_company_profiles')
+
+    config:
+      schema: snapshots
+      unique_key: ticker
+      strategy: check
+
+      check_cols:
+        - company_name
+        - country
+        - currency
+        - estimate_currency
+        - exchange
+        - ipo_date
+        - industry
+        - phone
+        - website_url
+        - logo_url

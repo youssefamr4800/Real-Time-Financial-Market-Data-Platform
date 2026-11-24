@@ -1,0 +1,46 @@
+
+version: 2
+
+models:
+  - name: stg_company_profiles
+    description: >
+      Latest standardized company profile per ticker,
+      deduplicated from Finnhub Bronze records.
+
+    columns:
+      - name: ticker
+        tests:
+          - not_null
+          - unique
+
+      - name: company_name
+        tests:
+          - not_null
+
+      - name: country
+        tests:
+          - not_null
+
+      - name: currency
+        tests:
+          - not_null
+
+      - name: ipo_date
+        tests:
+          - not_null
+
+      - name: market_capitalization
+        tests:
+          - not_null
+
+      - name: shares_outstanding
+        tests:
+          - not_null
+
+      - name: ingestion_timestamp
+        tests:
+          - not_null
+
+      - name: batch_id
+        tests:
+          - not_null
