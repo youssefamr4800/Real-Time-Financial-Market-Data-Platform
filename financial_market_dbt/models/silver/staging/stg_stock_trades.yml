@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: stg_stock_trades
+    description: >
+      Cleaned and standardized stock trade events from Finnhub WebSocket,
+      extracted from the Bronze layer.
+
+    columns:
+      - name: symbol
+        description: Stock ticker symbol.
+        data_tests:
+          - not_null
+
+      - name: price
+        description: Trade execution price.
+        data_tests:
+          - not_null
+
+      - name: volume
+        description: Number of shares in the trade event.
+        data_tests:
+          - not_null
+
+      - name: trade_timestamp
+        description: Trade event timestamp converted from Unix milliseconds.
+        data_tests:
+          - not_null
+
+      - name: trade_timestamp_ms
+        description: Original Unix timestamp in milliseconds.
+        data_tests:
+          - not_null
+
+      - name: ingestion_timestamp
+        description: Timestamp when our ingestion pipeline received the event.
+        data_tests:
+          - not_null
