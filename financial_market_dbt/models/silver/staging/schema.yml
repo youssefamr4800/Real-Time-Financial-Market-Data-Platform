@@ -1,0 +1,389 @@
+
+version: 2
+
+models:
+  - name: stg_basic_financial_metrics
+    description: >
+      Normalized current financial metrics extracted from Finnhub.
+      Each row represents one metric for a ticker in an ingestion batch.
+    columns:
+      - name: ticker
+        data_tests:
+          - not_null
+      - name: batch_id
+        data_tests:
+          - not_null
+      - name: metric_name
+        data_tests:
+          - not_null
+      - name: metric_value_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['number', 'string', 'null']
+      - name: ingestion_timestamp
+        data_tests:
+          - not_null
+      - name: loaded_at
+        data_tests:
+          - not_null
+
+  - name: stg_basic_financial_series
+    description: >
+      Historical annual and quarterly financial metric observations
+      extracted from Finnhub basic financials data.
+    columns:
+      - name: ticker
+        description: Stock ticker symbol.
+        data_tests:
+          - not_null
+      - name: batch_id
+        description: ID of the ingestion batch.
+        data_tests:
+          - not_null
+      - name: period_type
+        description: Whether the observation is annual or quarterly.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['annual', 'quarterly']
+      - name: metric_name
+        description: Name of the financial metric.
+        data_tests:
+          - not_null
+      - name: period
+        description: Financial reporting period.
+        data_tests:
+          - not_null
+      - name: metric_value_type
+        description: Original JSON value type before conversion.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['number', 'null']
+      - name: ingestion_timestamp
+        data_tests:
+          - not_null
+      - name: loaded_at
+        data_tests:
+          - not_null
+
+  - name: stg_company_news
+    description: "Cleaned and flattened company news articles from Finnhub."
+    columns:
+      - name: ticker
+        description: "Ticker symbol used to request the company news."
+        data_tests:
+          - not_null
+      - name: article_id
+        description: "Unique Finnhub article identifier."
+        data_tests:
+          - not_null
+      - name: batch_id
+        description: "Ingestion batch identifier."
+        data_tests:
+          - not_null
+      - name: published_at
+        description: "Article publication timestamp."
+        data_tests:
+          - not_null
+      - name: headline
+        description: "News article headline."
+        data_tests:
+          - not_null
+      - name: article_url
+        description: "Original article URL."
+        data_tests:
+          - not_null
+      - name: source
+        description: "Original data source."
+        data_tests:
+          - not_null
+      - name: endpoint
+        description: "Finnhub API endpoint."
+        data_tests:
+          - not_null
+      - name: ingestion_timestamp
+        description: "Timestamp when the data was ingested."
+        data_tests:
+          - not_null
+      - name: loaded_at
+        description: "Timestamp when the record was loaded into Redshift."
+        data_tests:
+          - not_null
+
+  - name: stg_company_peers
+    description: >
+      Silver staging model containing unique company-to-peer relationships.
+      Self-references and duplicate relationships within an ingestion batch
+      are excluded.
+    columns:
+      - name: ticker
+        description: Original company ticker.
+        data_tests:
+          - not_null
+      - name: peer_ticker
+        description: Related company ticker.
+        data_tests:
+          - not_null
+      - name: batch_id
+        description: Ingestion batch identifier.
+        data_tests:
+          - not_null
+      - name: source
+        data_tests:
+          - not_null
+      - name: endpoint
+        data_tests:
+          - not_null
+      - name: ingestion_timestamp
+        data_tests:
+          - not_null
+      - name: loaded_at
+        data_tests:
+          - not_null
+
+  - name: stg_company_profiles
+    description: >
+      Latest standardized company profile per ticker,
+      deduplicated from Finnhub Bronze records.
+    columns:
+      - name: ticker
+        tests:
+          - not_null
+          - unique
+      - name: company_name
+        tests:
+          - not_null
+      - name: country
+        tests:
+          - not_null
+      - name: currency
+        tests:
+          - not_null
+      - name: ipo_date
+        tests:
+          - not_null
+      - name: market_capitalization
+        tests:
+          - not_null
+      - name: shares_outstanding
+        tests:
+          - not_null
+      - name: ingestion_timestamp
+        tests:
+          - not_null
+      - name: batch_id
+        tests:
+          - not_null
+
+  - name: stg_earnings
+    description: >
+      Standardized quarterly earnings observations from Finnhub,
+      including EPS estimates, actual results, and earnings surprises.
+    columns:
+      - name: ticker
+        description: Company stock ticker.
+        data_tests:
+          - not_null
+      - name: batch_id
+        description: Ingestion batch identifier.
+        data_tests:
+          - not_null
+      - name: period
+        description: Earnings reporting period.
+        data_tests:
+          - not_null
+      - name: fiscal_year
+        description: Company's fiscal reporting year.
+        data_tests:
+          - not_null
+      - name: fiscal_quarter
+        description: Company's fiscal reporting quarter.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+      - name: estimate
+        description: Estimated earnings per share.
+        data_tests:
+          - not_null
+      - name: actual
+        description: Reported earnings per share.
+        data_tests:
+          - not_null
+      - name: surprise
+        description: Difference between actual and estimated EPS.
+        data_tests:
+          - not_null
+      - name: surprise_percent
+        description: Earnings surprise percentage.
+        data_tests:
+          - not_null
+      - name: ingestion_timestamp
+        data_tests:
+          - not_null
+      - name: loaded_at
+        data_tests:
+          - not_null
+      - name: is_valid
+        data_tests:
+          - not_null
+
+  - name: stg_general_news
+    description: "Cleaned and standardized general financial news articles from Finnhub."
+    columns:
+      - name: article_id
+        description: "Unique Finnhub article identifier."
+        tests:
+          - not_null
+          - unique
+      - name: category
+        description: "News category assigned by Finnhub."
+        tests:
+          - not_null
+      - name: published_at
+        description: "Article publication timestamp in UTC."
+        tests:
+          - not_null
+      - name: headline
+        description: "News article headline."
+        tests:
+          - not_null
+      - name: publisher
+        description: "News publisher."
+        tests:
+          - not_null
+      - name: article_url
+        description: "Original article URL."
+        tests:
+          - not_null
+      - name: batch_id
+        description: "Ingestion batch identifier."
+        tests:
+          - not_null
+      - name: ingestion_timestamp
+        description: "Timestamp when the article was ingested."
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+      - name: endpoint
+        tests:
+          - not_null
+      - name: loaded_at
+        tests:
+          - not_null
+
+  - name: stg_recommendations
+    description: >
+      Silver staging model containing monthly analyst recommendation
+      summaries for each stock ticker, preserving ingestion history.
+    columns:
+      - name: ticker
+        description: Stock ticker from ingestion metadata.
+        data_tests:
+          - not_null
+      - name: data_ticker
+        description: Stock ticker returned inside the recommendation observation.
+        data_tests:
+          - not_null
+      - name: batch_id
+        description: Unique ingestion batch identifier.
+        data_tests:
+          - not_null
+      - name: period
+        description: Monthly recommendation reporting period.
+        data_tests:
+          - not_null
+      - name: strong_buy
+        description: Number of strong buy recommendations.
+        data_tests:
+          - not_null
+      - name: buy
+        description: Number of buy recommendations.
+        data_tests:
+          - not_null
+      - name: hold
+        description: Number of hold recommendations.
+        data_tests:
+          - not_null
+      - name: sell
+        description: Number of sell recommendations.
+        data_tests:
+          - not_null
+      - name: strong_sell
+        description: Number of strong sell recommendations.
+        data_tests:
+          - not_null
+      - name: ingestion_timestamp
+        data_tests:
+          - not_null
+      - name: is_valid
+        data_tests:
+          - not_null
+
+  - name: stg_stock_quotes
+    description: >
+      Cleaned and standardized historical stock quote snapshots
+      from the Finnhub REST API.
+    columns:
+      - name: symbol
+        description: Stock ticker symbol.
+        data_tests:
+          - not_null
+      - name: current_price
+        description: Latest quoted market price.
+        data_tests:
+          - not_null
+      - name: quote_timestamp
+        description: Quote observation timestamp.
+        data_tests:
+          - not_null
+      - name: quote_timestamp_seconds
+        description: Original Unix timestamp in seconds.
+        data_tests:
+          - not_null
+      - name: ingestion_timestamp
+        description: When our ingestion pipeline received the quote.
+        data_tests:
+          - not_null
+      - name: batch_id
+        description: ID of the ingestion batch.
+        data_tests:
+          - not_null
+
+  - name: stg_stock_trades
+    description: >
+      Cleaned and standardized stock trade events from Finnhub WebSocket,
+      extracted from the Bronze layer.
+    columns:
+      - name: symbol
+        description: Stock ticker symbol.
+        data_tests:
+          - not_null
+      - name: price
+        description: Trade execution price.
+        data_tests:
+          - not_null
+      - name: volume
+        description: Number of shares in the trade event.
+        data_tests:
+          - not_null
+      - name: trade_timestamp
+        description: Trade event timestamp converted from Unix milliseconds.
+        data_tests:
+          - not_null
+      - name: trade_timestamp_ms
+        description: Original Unix timestamp in milliseconds.
+        data_tests:
+          - not_null
+      - name: ingestion_timestamp
+        description: Timestamp when our ingestion pipeline received the event.
+        data_tests:
+          - not_null
