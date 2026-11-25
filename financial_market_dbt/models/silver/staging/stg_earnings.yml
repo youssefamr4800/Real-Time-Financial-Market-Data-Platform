@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: stg_earnings
+    description: >
+      Standardized quarterly earnings observations from Finnhub,
+      including EPS estimates, actual results, and earnings surprises.
+
+    columns:
+      - name: ticker
+        description: Company stock ticker.
+        data_tests:
+          - not_null
+
+      - name: batch_id
+        description: Ingestion batch identifier.
+        data_tests:
+          - not_null
+
+      - name: period
+        description: Earnings reporting period.
+        data_tests:
+          - not_null
+
+      - name: fiscal_year
+        description: Company's fiscal reporting year.
+        data_tests:
+          - not_null
+
+      - name: fiscal_quarter
+        description: Company's fiscal reporting quarter.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+
+      - name: estimate
+        description: Estimated earnings per share.
+        data_tests:
+          - not_null
+
+      - name: actual
+        description: Reported earnings per share.
+        data_tests:
+          - not_null
+
+      - name: surprise
+        description: Difference between actual and estimated EPS.
+        data_tests:
+          - not_null
+
+      - name: surprise_percent
+        description: Earnings surprise percentage.
+        data_tests:
+          - not_null
+
+      - name: ingestion_timestamp
+        data_tests:
+          - not_null
+
+      - name: loaded_at
+        data_tests:
+          - not_null
+
+      - name: is_valid
+        data_tests:
+          - not_null

@@ -1,0 +1,65 @@
+WITH expanded_earnings AS (
+
+    SELECT
+        UPPER(TRIM(
+            b.payload.metadata.symbol::VARCHAR
+        )) AS ticker,
+
+        b.payload.metadata.batch_id::VARCHAR AS batch_id,
+
+        b.payload.metadata.source::VARCHAR AS source,
+
+        b.payload.metadata.endpoint::VARCHAR AS endpoint,
+
+        b.payload.metadata.ingestion_timestamp::TIMESTAMPTZ
+            AS ingestion_timestamp,
+
+        LOWER_ATTRIBUTE_NAMES(earning) AS earning,
+
+        b.payload.quality.is_valid::BOOLEAN AS is_valid,
+
+        b.payload.quality.errors AS quality_errors,
+
+        b.loaded_at
+
+    FROM {{ source('finnhub', 'earnings') }} AS b,
+         b.payload.data AS earning
+
+),
+
+typed_earnings AS (
+
+    SELECT
+        ticker,
+        batch_id,
+        source,
+        endpoint,
+        ingestion_timestamp,
+        loaded_at,
+
+        UPPER(TRIM(earning.symbol::VARCHAR)) AS data_ticker,
+
+        earning.period::DATE AS period,
+
+        earning.year::INTEGER AS fiscal_year,
+
+        earning.quarter::INTEGER AS fiscal_quarter,
+
+        earning.estimate::DECIMAL(18, 6) AS estimate,
+
+        earning.actual::DECIMAL(18, 6) AS actual,
+
+        earning.surprise::DECIMAL(18, 6) AS surprise,
+
+        earning.surprisepercent::DECIMAL(18, 6)
+            AS surprise_percent,
+
+        is_valid,
+        quality_errors
+
+    FROM expanded_earnings
+
+)
+
+SELECT *
+FROM typed_earnings
