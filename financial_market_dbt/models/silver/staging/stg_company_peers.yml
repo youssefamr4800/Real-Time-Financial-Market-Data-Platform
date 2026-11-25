@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: stg_company_peers
+    description: >
+      Silver staging model containing unique company-to-peer relationships.
+      Self-references and duplicate relationships within an ingestion batch
+      are excluded.
+
+    columns:
+      - name: ticker
+        description: Original company ticker.
+        data_tests:
+          - not_null
+
+      - name: peer_ticker
+        description: Related company ticker.
+        data_tests:
+          - not_null
+
+      - name: batch_id
+        description: Ingestion batch identifier.
+        data_tests:
+          - not_null
+
+      - name: source
+        data_tests:
+          - not_null
+
+      - name: endpoint
+        data_tests:
+          - not_null
+
+      - name: ingestion_timestamp
+        data_tests:
+          - not_null
+
+      - name: loaded_at
+        data_tests:
+          - not_null

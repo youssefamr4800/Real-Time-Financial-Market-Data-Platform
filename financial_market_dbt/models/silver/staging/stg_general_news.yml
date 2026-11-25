@@ -1,0 +1,60 @@
+
+version: 2
+
+models:
+  - name: stg_general_news
+    description: "Cleaned and standardized general financial news articles from Finnhub."
+
+    columns:
+      - name: article_id
+        description: "Unique Finnhub article identifier."
+        tests:
+          - not_null
+          - unique
+
+      - name: category
+        description: "News category assigned by Finnhub."
+        tests:
+          - not_null
+
+      - name: published_at
+        description: "Article publication timestamp in UTC."
+        tests:
+          - not_null
+
+      - name: headline
+        description: "News article headline."
+        tests:
+          - not_null
+
+      - name: publisher
+        description: "News publisher."
+        tests:
+          - not_null
+
+      - name: article_url
+        description: "Original article URL."
+        tests:
+          - not_null
+
+      - name: batch_id
+        description: "Ingestion batch identifier."
+        tests:
+          - not_null
+
+      - name: ingestion_timestamp
+        description: "Timestamp when the article was ingested."
+        tests:
+          - not_null
+
+      - name: source
+        tests:
+          - not_null
+
+      - name: endpoint
+        tests:
+          - not_null
+
+      - name: loaded_at
+        tests:
+          - not_null

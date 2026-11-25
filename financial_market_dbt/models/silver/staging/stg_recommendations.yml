@@ -1,0 +1,61 @@
+version: 2
+
+models:
+  - name: stg_recommendations
+    description: >
+      Silver staging model containing monthly analyst recommendation
+      summaries for each stock ticker, preserving ingestion history.
+
+    columns:
+      - name: ticker
+        description: Stock ticker from ingestion metadata.
+        data_tests:
+          - not_null
+
+      - name: data_ticker
+        description: Stock ticker returned inside the recommendation observation.
+        data_tests:
+          - not_null
+
+      - name: batch_id
+        description: Unique ingestion batch identifier.
+        data_tests:
+          - not_null
+
+      - name: period
+        description: Monthly recommendation reporting period.
+        data_tests:
+          - not_null
+
+      - name: strong_buy
+        description: Number of strong buy recommendations.
+        data_tests:
+          - not_null
+
+      - name: buy
+        description: Number of buy recommendations.
+        data_tests:
+          - not_null
+
+      - name: hold
+        description: Number of hold recommendations.
+        data_tests:
+          - not_null
+
+      - name: sell
+        description: Number of sell recommendations.
+        data_tests:
+          - not_null
+
+      - name: strong_sell
+        description: Number of strong sell recommendations.
+        data_tests:
+          - not_null
+
+      - name: ingestion_timestamp
+        data_tests:
+          - not_null
+
+      - name: is_valid
+        data_tests:
+          - not_null
