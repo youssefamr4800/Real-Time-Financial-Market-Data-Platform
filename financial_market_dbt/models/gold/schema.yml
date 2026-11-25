@@ -1,0 +1,96 @@
+
+version: 2
+
+models:
+  - name: dim_dates
+    description: >
+      Calendar date dimension covering January 1, 1985
+      through December 31, 2035. Provides calendar,
+      period, and date attributes for financial analysis.
+
+    columns:
+      - name: date_key
+        description: Unique integer key in YYYYMMDD format.
+        data_tests:
+          - not_null
+          - unique
+
+      - name: date_day
+        description: Calendar date represented by this row.
+        data_tests:
+          - not_null
+          - unique
+
+      - name: year
+        description: Calendar year.
+        data_tests:
+          - not_null
+
+      - name: quarter
+        description: Calendar quarter (1-4).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+
+      - name: month
+        description: Calendar month (1-12).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+      - name: day_of_week
+        description: Day of week (0=Sunday, 6=Saturday).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1, 2, 3, 4, 5, 6]
+
+      - name: is_weekend
+        description: Indicates whether the date falls on a weekend.
+        data_tests:
+          - not_null
+
+      - name: is_weekday
+        description: Indicates whether the date falls on a weekday.
+        data_tests:
+          - not_null
+
+      - name: is_leap_year
+        description: Indicates whether the calendar year is a leap year.
+        data_tests:
+          - not_null
+
+  - name: dim_companies
+    description: >
+      Historical company dimension derived from the
+      company profiles SCD Type 2 snapshot.
+
+    columns:
+      - name: company_key
+        description: Surrogate key identifying a company version.
+        data_tests:
+          - not_null
+          - unique
+
+      - name: ticker
+        description: Company stock ticker.
+        data_tests:
+          - not_null
+
+      - name: dbt_valid_from
+        description: Timestamp when this historical version became valid.
+        data_tests:
+          - not_null
+
+      - name: is_current
+        description: Indicates whether this is the current company version.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true, false]
