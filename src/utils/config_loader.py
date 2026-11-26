@@ -51,9 +51,8 @@ def load_symbols() -> list[str]:
             raise ValueError("Duplicate stock symbols found")
 
         logger.info(
-            "Successfully loaded %s stock symbols: %s",
-            len(normalized_symbols),
-            normalized_symbols
+            "Successfully loaded %s stock symbols",
+            len(normalized_symbols)
         )
 
         return normalized_symbols
@@ -80,4 +79,4 @@ if __name__ == "__main__":
     )
 
     symbols = load_symbols()
-    print("Loaded symbols:", symbols)
+    print(f"Loaded {len(symbols):,} symbols")

@@ -9,6 +9,10 @@ from src.ingestion.finnhub_client import FinnhubClient
 from src.ingestion.extractors.quote_extractor import QuoteExtractor
 from src.ingestion.ingestion_runner import IngestionRunner
 from src.validation.quote_validator import QuoteValidator
+from src.utils.extraction_state import (
+    initialize_database,
+    initialize_tasks,
+)
 
 
 logging.basicConfig(
@@ -53,27 +57,32 @@ def main():
 
     symbols = load_symbols()
 
+    # Initialize checkpoint database.
+    initialize_database()
+
+    # Register quote extraction tasks.
+    initialize_tasks(
+        endpoints=["quote"],
+        symbols=symbols
+    )
+
     client = FinnhubClient(api_key=api_key)
 
     try:
         logger.info("Starting stock quote pipeline")
 
-        # Initialize extractor
         quote_extractor = QuoteExtractor(client)
-
-        # Initialize validator
         quote_validator = QuoteValidator()
 
-        # Configure ingestion runner
         runner = IngestionRunner(
             source="finnhub",
             endpoint="quote",
             dataset="stock_quotes",
             extractor=quote_extractor,
-            validator=quote_validator
+            validator=quote_validator,
+            checkpointing=True
         )
 
-        # Execute ingestion
         runner.run(symbols)
 
         logger.info("Stock quote pipeline finished")

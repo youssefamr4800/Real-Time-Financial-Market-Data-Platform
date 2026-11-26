@@ -9,6 +9,15 @@ from src.ingestion.finnhub_client import FinnhubClient
 from src.ingestion.extractors.news_extractor import GeneralNewsExtractor
 from src.validation.general_news_validator import GeneralNewsValidator
 from src.utils.metadata_builder import MetadataBuilder
+from src.utils.extraction_state import (
+    initialize_database,
+    initialize_tasks,
+    get_pending_tasks,
+    mark_attempt_started,
+    mark_completed,
+    mark_failed,
+    get_extraction_progress,
+)
 from src.storage.jsonl_writer import JSONLWriter
 from src.storage.s3_storage import S3Storage
 from src.storage.upload_manifest import UploadManifest
@@ -23,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 S3_BUCKET_NAME = "financial-market-data-youssef-2026"
 CATEGORY = "general"
+ENDPOINT = "news"
 
 
 def main():
@@ -33,6 +43,29 @@ def main():
     if not api_key:
         raise ValueError("FINNHUB_API_KEY is missing")
 
+    # 1. Initialize and register the category checkpoint.
+    initialize_database()
+
+    initialize_tasks(
+        endpoints=[ENDPOINT],
+        symbols=[CATEGORY]
+    )
+
+    pending_tasks = get_pending_tasks(
+        endpoint=ENDPOINT
+    )
+
+    if not any(
+        task["symbol"] == CATEGORY
+        for task in pending_tasks
+    ):
+        logger.info("No pending general news extraction task.")
+        logger.info(
+            "Checkpoint summary: %s",
+            get_extraction_progress(endpoint=ENDPOINT)
+        )
+        return
+
     client = FinnhubClient(api_key=api_key)
 
     try:
@@ -41,18 +74,34 @@ def main():
 
         metadata_builder = MetadataBuilder(
             source="finnhub",
-            endpoint="news"
+            endpoint=ENDPOINT
         )
 
         writer = JSONLWriter()
         s3_storage = S3Storage(bucket_name=S3_BUCKET_NAME)
         upload_manifest = UploadManifest()
 
-        # 1. Extract all articles
-        articles = extractor.extract(category=CATEGORY)
+        mark_attempt_started(
+            ENDPOINT,
+            CATEGORY
+        )
 
-        if not isinstance(articles, list):
-            raise TypeError("General news extraction must return a list")
+        try:
+            # 2. Extract all articles.
+            articles = extractor.extract(category=CATEGORY)
+
+            if not isinstance(articles, list):
+                raise TypeError(
+                    "General news extraction must return a list"
+                )
+
+        except Exception as error:
+            mark_failed(
+                ENDPOINT,
+                CATEGORY,
+                str(error)
+            )
+            raise
 
         logger.info("Articles retrieved: %d", len(articles))
 
@@ -60,7 +109,7 @@ def main():
         valid_count = 0
         invalid_count = 0
 
-        # 2. Build and validate one record per article
+        # 3. Build and validate one record per article.
         for article in articles:
 
             timestamp = (
@@ -98,6 +147,7 @@ def main():
                 valid_count += 1
             else:
                 invalid_count += 1
+
                 logger.warning(
                     "Invalid article. Errors: %s",
                     quality["errors"]
@@ -105,8 +155,9 @@ def main():
 
             records.append(record)
 
-        # 3. Save locally and upload the batch to S3
+        # 4. Save locally and upload the batch to S3.
         if records:
+
             batch_id = metadata_builder.batch_id
 
             local_file_path = (
@@ -114,9 +165,21 @@ def main():
                 f"batch_{batch_id}.jsonl"
             )
 
-            writer.write_records(local_file_path, records)
+            writer.write_records(
+                local_file_path,
+                records
+            )
 
-            logger.info("Local file saved: %s", local_file_path)
+            logger.info(
+                "Local file saved: %s",
+                local_file_path
+            )
+
+            # Local persistence succeeded.
+            mark_completed(
+                ENDPOINT,
+                CATEGORY
+            )
 
             s3_object_key = (
                 f"raw/general_news/"
@@ -149,13 +212,28 @@ def main():
                     s3_object_key
                 )
 
-        # 4. Summary
+        else:
+            # An empty response is still a successful extraction.
+            mark_completed(
+                ENDPOINT,
+                CATEGORY
+            )
+
+            logger.warning(
+                "No general news articles were returned."
+            )
+
+        # 5. Summary.
         logger.info("========== GENERAL NEWS SUMMARY ==========")
         logger.info("Articles retrieved: %d", len(articles))
         logger.info("Valid articles: %d", valid_count)
         logger.info("Invalid articles: %d", invalid_count)
         logger.info("Records saved: %d", len(records))
         logger.info("Batch ID: %s", metadata_builder.batch_id)
+        logger.info(
+            "Checkpoint summary: %s",
+            get_extraction_progress(endpoint=ENDPOINT)
+        )
         logger.info("==========================================")
 
     finally:

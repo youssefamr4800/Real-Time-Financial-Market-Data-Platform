@@ -5,6 +5,13 @@ from datetime import datetime, timezone
 import requests
 
 from src.utils.metadata_builder import MetadataBuilder
+from src.utils.extraction_state import (
+    get_pending_tasks,
+    mark_attempt_started,
+    mark_completed,
+    mark_failed,
+    get_extraction_progress,
+)
 from src.storage.jsonl_writer import JSONLWriter
 from src.storage.s3_storage import S3Storage
 from src.storage.upload_manifest import UploadManifest
@@ -23,13 +30,17 @@ class IngestionRunner:
         endpoint: str,
         dataset: str,
         extractor,
-        validator=None
+        validator=None,
+        checkpointing=False,
+        checkpoint_partition=""
     ):
         self.source = source
         self.endpoint = endpoint
         self.dataset = dataset
         self.extractor = extractor
         self.validator = validator
+        self.checkpointing = checkpointing
+        self.checkpoint_partition = checkpoint_partition
 
         self.writer = JSONLWriter()
 
@@ -47,6 +58,7 @@ class IngestionRunner:
     def run(self, symbols: list[str]) -> list[dict]:
 
         records = []
+        successful_symbols = []
 
         extracted_count = 0
         failed_count = 0
@@ -58,15 +70,60 @@ class IngestionRunner:
             self.dataset
         )
 
+        # 1. Retrieve pending tasks.
+        if self.checkpointing:
+
+            pending_tasks = get_pending_tasks(
+                endpoint=self.endpoint,
+                task_partition=self.checkpoint_partition
+            )
+
+            pending_symbols = {
+                task["symbol"] for task in pending_tasks
+            }
+
+            symbols = [
+                symbol for symbol in symbols
+                if symbol in pending_symbols
+            ]
+
+            logger.info(
+                "Pending extraction tasks: %s",
+                len(symbols)
+            )
+
+        if not symbols:
+            logger.info(
+                "No pending tasks for endpoint: %s",
+                self.endpoint
+            )
+            return records
+
+        # 2. Extract data.
         for symbol in symbols:
 
-            # 1. Extract data from the API
+            if self.checkpointing:
+                mark_attempt_started(
+                    self.endpoint,
+                    symbol,
+                    self.checkpoint_partition
+                )
+
             try:
                 data = self.extractor.extract(symbol)
                 extracted_count += 1
+                successful_symbols.append(symbol)
 
-            except requests.exceptions.RequestException:
+            except requests.exceptions.RequestException as error:
                 failed_count += 1
+
+                if self.checkpointing:
+                    mark_failed(
+                        self.endpoint,
+                        symbol,
+                        str(error),
+                        self.checkpoint_partition
+                    )
 
                 logger.exception(
                     "Extraction failed for symbol: %s",
@@ -74,7 +131,7 @@ class IngestionRunner:
                 )
                 continue
 
-            # 2. Extract event timestamp if available
+            # 3. Extract event timestamp.
             event_timestamp = None
 
             if isinstance(data, dict):
@@ -90,19 +147,18 @@ class IngestionRunner:
                         tz=timezone.utc
                     ).isoformat()
 
-            # 3. Build metadata
+            # 4. Build metadata.
             metadata = self.metadata_builder.build(
                 symbol=symbol,
                 event_timestamp=event_timestamp
             )
 
-            # 4. Build the complete record
             record = {
                 "metadata": metadata,
                 "data": data
             }
 
-            # 5. Validate the record
+            # 5. Validate record.
             if self.validator:
 
                 quality = self.validator.validate(record)
@@ -124,12 +180,11 @@ class IngestionRunner:
 
             records.append(record)
 
-        # 6. Save records locally and upload them to S3
+        # 6. Save records locally and upload to S3.
         if records:
 
             batch_id = self.metadata_builder.batch_id
 
-            # Local storage
             local_file_path = (
                 f"data/raw/{self.dataset}/"
                 f"batch_{batch_id}.jsonl"
@@ -145,7 +200,15 @@ class IngestionRunner:
                 local_file_path
             )
 
-            # S3 storage
+            # Local persistence succeeded.
+            if self.checkpointing:
+                for symbol in successful_symbols:
+                    mark_completed(
+                        self.endpoint,
+                        symbol,
+                        self.checkpoint_partition
+                    )
+
             s3_object_key = (
                 f"raw/{self.dataset}/"
                 f"batch_{batch_id}.jsonl"
@@ -170,7 +233,6 @@ class IngestionRunner:
                     batch_id
                 )
 
-                # Register failed upload for later recovery.
                 self.upload_manifest.add_pending(
                     file_path=local_file_path,
                     object_key=s3_object_key,
@@ -182,16 +244,26 @@ class IngestionRunner:
                     s3_object_key
                 )
 
-        # 7. Display ingestion summary
+        # 7. Display summary.
         logger.info("=" * 15 + " INGESTION SUMMARY " + "=" * 15)
         logger.info("Dataset: %s", self.dataset)
-        logger.info("Total symbols: %s", len(symbols))
+        logger.info("Total symbols processed: %s", len(symbols))
         logger.info("Successfully extracted: %s", extracted_count)
         logger.info("Failed extractions: %s", failed_count)
         logger.info("Valid records: %s", valid_count)
         logger.info("Invalid records: %s", invalid_count)
         logger.info("Records saved: %s", len(records))
         logger.info("Batch ID: %s", self.metadata_builder.batch_id)
+
+        if self.checkpointing:
+            logger.info(
+                "Checkpoint summary: %s",
+                get_extraction_progress(
+                    endpoint=self.endpoint,
+                    task_partition=self.checkpoint_partition
+                )
+            )
+
         logger.info("=" * 50)
 
         return records

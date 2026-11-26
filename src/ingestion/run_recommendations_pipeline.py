@@ -9,6 +9,10 @@ from src.ingestion.finnhub_client import FinnhubClient
 from src.ingestion.extractors.financial_extractor import RecommendationExtractor
 from src.ingestion.ingestion_runner import IngestionRunner
 from src.validation.recommendation_validator import RecommendationValidator
+from src.utils.extraction_state import (
+    initialize_database,
+    initialize_tasks,
+)
 
 
 logging.basicConfig(
@@ -40,9 +44,18 @@ def main():
 
     symbols = load_symbols()
 
+    initialize_database()
+
+    initialize_tasks(
+        endpoints=["stock/recommendation"],
+        symbols=symbols
+    )
+
     client = FinnhubClient(api_key=api_key)
 
     try:
+        logger.info("Starting recommendations pipeline")
+
         extractor = RecommendationExtractor(client)
         validator = RecommendationValidator()
 
@@ -51,7 +64,8 @@ def main():
             endpoint="stock/recommendation",
             dataset="recommendations",
             extractor=extractor,
-            validator=validator
+            validator=validator,
+            checkpointing=True
         )
 
         records = runner.run(symbols)
@@ -68,6 +82,9 @@ def main():
         logger.info("Successfully extracted: %s", len(records))
         logger.info("Valid records: %s", valid_count)
         logger.info("Invalid records: %s", invalid_count)
+        logger.info("========================================================")
+
+        logger.info("Recommendations pipeline finished")
 
     finally:
         client.close()

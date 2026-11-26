@@ -1,6 +1,7 @@
 
 import os
 import json
+import logging
 
 from dotenv import load_dotenv
 
@@ -8,6 +9,18 @@ from src.ingestion.finnhub_client import FinnhubClient
 from src.ingestion.extractors.company_extractor import CompanyProfileExtractor
 from src.ingestion.ingestion_runner import IngestionRunner
 from src.validation.company_profile_validator import CompanyProfileValidator
+from src.utils.extraction_state import (
+    initialize_database,
+    initialize_tasks,
+)
+
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+logger = logging.getLogger(__name__)
 
 
 def load_symbols() -> list[str]:
@@ -35,7 +48,6 @@ def load_symbols() -> list[str]:
 
 
 def main():
-
     load_dotenv()
 
     api_key = os.getenv("FINNHUB_API_KEY")
@@ -45,9 +57,18 @@ def main():
 
     symbols = load_symbols()
 
+    # Initialize checkpoint database and register tasks.
+    initialize_database()
+
+    initialize_tasks(
+        endpoints=["stock/profile2"],
+        symbols=symbols
+    )
+
     client = FinnhubClient(api_key=api_key)
 
     try:
+        logger.info("Starting company profile pipeline")
 
         profile_extractor = CompanyProfileExtractor(client)
         profile_validator = CompanyProfileValidator()
@@ -57,7 +78,8 @@ def main():
             endpoint="stock/profile2",
             dataset="company_profiles",
             extractor=profile_extractor,
-            validator=profile_validator
+            validator=profile_validator,
+            checkpointing=True
         )
 
         records = runner.run(symbols)
@@ -69,12 +91,14 @@ def main():
 
         invalid_records = len(records) - valid_records
 
-        print("\n========== INGESTION SUMMARY ==========")
-        print(f"Configured symbols: {len(symbols)}")
-        print(f"Extracted records: {len(records)}")
-        print(f"Valid records: {valid_records}")
-        print(f"Invalid records: {invalid_records}")
-        print("=======================================")
+        logger.info("========== INGESTION SUMMARY ==========")
+        logger.info("Configured symbols: %s", len(symbols))
+        logger.info("Extracted records: %s", len(records))
+        logger.info("Valid records: %s", valid_records)
+        logger.info("Invalid records: %s", invalid_records)
+        logger.info("=======================================")
+
+        logger.info("Company profile pipeline finished")
 
     finally:
         client.close()

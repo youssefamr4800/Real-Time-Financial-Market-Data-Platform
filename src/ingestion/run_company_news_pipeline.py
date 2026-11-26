@@ -11,6 +11,11 @@ from src.ingestion.extractors.news_extractor import CompanyNewsExtractor
 from src.ingestion.ingestion_runner import IngestionRunner
 from src.validation.company_news_validator import CompanyNewsValidator
 
+from src.utils.extraction_state import (
+    initialize_database,
+    initialize_tasks
+)
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -46,7 +51,23 @@ def main():
     from_date = (today - timedelta(days=7)).isoformat()
     to_date = today.isoformat()
 
-    logger.info("News date range: %s to %s", from_date, to_date)
+    logger.info(
+        "News date range: %s to %s",
+        from_date,
+        to_date
+    )
+
+    # Create a unique checkpoint partition for this date range.
+    checkpoint_partition = f"{from_date}_to_{to_date}"
+
+    # Initialize checkpoint database and register tasks.
+    initialize_database()
+
+    initialize_tasks(
+        endpoints=["company-news"],
+        symbols=symbols,
+        task_partition=checkpoint_partition
+    )
 
     client = FinnhubClient(api_key=api_key)
 
@@ -71,7 +92,9 @@ def main():
             endpoint="company-news",
             dataset="company_news",
             extractor=DatedCompanyNewsExtractor(),
-            validator=validator
+            validator=validator,
+            checkpointing=True,
+            checkpoint_partition=checkpoint_partition
         )
 
         records = runner.run(symbols)
@@ -89,7 +112,9 @@ def main():
             if isinstance(record["data"], list)
         )
 
-        logger.info("========== COMPANY NEWS INGESTION SUMMARY ==========")
+        logger.info(
+            "========== COMPANY NEWS INGESTION SUMMARY =========="
+        )
         logger.info("Configured symbols: %s", len(symbols))
         logger.info("Successfully extracted: %s", len(records))
         logger.info("Total articles: %s", total_articles)
