@@ -177,3 +177,112 @@ models:
               arguments:
                 to: ref('dim_dates')
                 field: date_key
+  - name: fact_earnings
+    description: "Fact table containing company earnings results, estimates, and surprises at one row per company per earnings period."
+    columns:
+      - name: earnings_key
+        tests:
+          - not_null
+          - unique
+
+      - name: company_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_companies')
+              field: company_key
+
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_dates')
+              field: date_key
+
+      - name: fiscal_quarter
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4]
+
+      - name: ticker
+        tests:
+          - not_null
+
+      - name: period
+        tests:
+          - not_null
+
+  - name: fact_basic_financial_metrics
+    description: "Financial metrics snapshots for each company, metric, and ingestion batch."
+    columns:
+      - name: financial_metric_key
+        tests:
+          - not_null
+          - unique
+
+      - name: company_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_companies')
+              field: company_key
+
+      - name: ticker
+        tests:
+          - not_null
+
+      - name: metric_name
+        tests:
+          - not_null
+
+      - name: batch_id
+        tests:
+          - not_null
+          
+  - name: fact_basic_financial_series
+    description: >
+      Historical annual and quarterly financial metric observations
+      for each company, metric, reporting period, and ingestion batch.
+
+    columns:
+      - name: financial_series_key
+        tests:
+          - not_null
+          - unique
+
+      - name: company_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_companies')
+              field: company_key
+
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_dates')
+              field: date_key
+
+      - name: ticker
+        tests:
+          - not_null
+
+      - name: period_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['annual', 'quarterly']
+
+      - name: metric_name
+        tests:
+          - not_null
+
+      - name: period
+        tests:
+          - not_null
+
+      - name: batch_id
+        tests:
+          - not_null
