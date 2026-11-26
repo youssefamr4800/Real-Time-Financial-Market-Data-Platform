@@ -94,3 +94,86 @@ models:
           - accepted_values:
               arguments:
                 values: [true, false]
+
+  - name: fact_stock_quotes
+    description: >
+      Fact table containing stock quote observations.
+      The grain is one row per ticker per quote timestamp.
+
+    columns:
+      - name: quote_key
+        description: Unique surrogate key for each quote observation.
+        data_tests:
+          - not_null
+          - unique
+
+      - name: company_key
+        description: Foreign key referencing dim_companies.
+        data_tests:
+          - not_null
+
+      - name: ticker
+        description: Stock ticker associated with the quote.
+        data_tests:
+          - not_null
+
+      - name: date_key
+        description: Foreign key referencing dim_dates.
+        data_tests:
+          - not_null
+
+      - name: quote_timestamp
+        description: Timestamp when the quote observation was recorded.
+        data_tests:
+          - not_null
+
+      - name: current_price
+        description: Current stock price at the observation timestamp.
+        data_tests:
+          - not_null
+
+  - name: fact_stock_trades
+    description: >
+      Fact table containing stock trade records.
+      Preserves Kafka-level record identity and
+      business-level repeated signature information.
+
+    columns:
+      - name: trade_record_key
+        description: >
+          Technical identity of an ingested trade record,
+          based on Kafka identity or a legacy fallback.
+        data_tests:
+          - not_null
+          - unique
+
+      - name: record_identity_type
+        description: >
+          Method used to identify the trade record.
+          Kafka offset for new records or legacy fallback
+          for historical records.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - kafka_offset
+                  - legacy_fallback
+
+      - name: company_key
+        description: Foreign key referencing dim_companies.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_companies')
+                field: company_key
+
+      - name: date_key
+        description: Foreign key referencing dim_dates.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dates')
+                field: date_key

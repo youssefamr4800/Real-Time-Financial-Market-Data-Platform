@@ -361,29 +361,90 @@ models:
   - name: stg_stock_trades
     description: >
       Cleaned and standardized stock trade events from Finnhub WebSocket,
-      extracted from the Bronze layer.
+      extracted from the Bronze layer. Preserves all observed trade events
+      while identifying repeated business signatures without automatically
+      deleting potentially legitimate executions.
     columns:
       - name: symbol
         description: Stock ticker symbol.
         data_tests:
           - not_null
+
       - name: price
         description: Trade execution price.
         data_tests:
           - not_null
+
       - name: volume
         description: Number of shares in the trade event.
         data_tests:
           - not_null
+
       - name: trade_timestamp
         description: Trade event timestamp converted from Unix milliseconds.
         data_tests:
           - not_null
+
       - name: trade_timestamp_ms
         description: Original Unix timestamp in milliseconds.
         data_tests:
           - not_null
+
+      - name: trade_signature
+        description: >
+          Hash derived from symbol, trade timestamp, price, volume,
+          and trade conditions. Used to identify records with matching
+          business attributes. It is not a unique execution identifier.
+        data_tests:
+          - not_null
+
+      - name: signature_occurrences
+        description: Number of records sharing the same trade signature.
+        data_tests:
+          - not_null
+
+      - name: has_repeated_signature
+        description: Indicates whether a trade signature appears more than once.
+        data_tests:
+          - not_null
+
+      - name: is_potential_duplicate
+        description: >
+          Indicates a subsequent record in a repeated-signature group.
+          Does not prove that the underlying execution is duplicated.
+        data_tests:
+          - not_null
+
+      - name: source
+        description: Original data source.
+        data_tests:
+          - not_null
+
+      - name: endpoint
+        description: Finnhub streaming endpoint.
+        data_tests:
+          - not_null
+
+      - name: event_timestamp
+        description: Timestamp associated with the incoming event.
+        data_tests:
+          - not_null
+
       - name: ingestion_timestamp
         description: Timestamp when our ingestion pipeline received the event.
         data_tests:
           - not_null
+
+      - name: loaded_at
+        description: Timestamp when the record was loaded into Redshift.
+        data_tests:
+          - not_null
+
+      - name: kafka_topic
+        description: Kafka topic containing the trade event.
+
+      - name: kafka_partition
+        description: Kafka partition containing the trade event.
+
+      - name: kafka_offset
+        description: Kafka offset identifying the record within its partition.
