@@ -44,9 +44,12 @@ class KafkaConsumerRunner:
 
         # 1. Extract trade records
         trades = [
-            item["trade"]
-            for item in batch
-        ]
+                    {
+                        **item["trade"],
+                        "kafka_metadata": item["kafka_metadata"]
+                    }
+                    for item in batch
+                ]
 
         last_message = batch[-1]["message"]
 

@@ -86,9 +86,6 @@ class FinnhubWebSocketIngestion:
             logger.info("Subscribed to %s", symbol)
 
     def on_message(self, ws, message):
-        """
-        Process incoming Finnhub trade messages and publish them to Kafka.
-        """
 
         if self.shutdown_event.is_set():
             return
@@ -102,7 +99,19 @@ class FinnhubWebSocketIngestion:
 
             trades = payload.get("data", [])
 
+            logger.info(
+                "WEBSOCKET MESSAGE | Trades in message: %d | Payload: %s",
+                len(trades),
+                json.dumps(payload)
+            )
+
             for raw_trade in trades:
+
+                logger.info(
+                    "RAW FINNHUB TRADE: %s",
+                    json.dumps(raw_trade)
+                )
+
                 normalized_trade = normalize_trade(raw_trade)
 
                 self.kafka_producer.publish(normalized_trade)
@@ -119,7 +128,7 @@ class FinnhubWebSocketIngestion:
 
         except Exception:
             logger.exception("Unexpected error while publishing trade to Kafka")
-
+            
     def on_error(self, ws, error):
         if self.shutdown_event.is_set():
             logger.debug("WebSocket error during shutdown: %s", error)

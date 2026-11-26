@@ -49,7 +49,12 @@ class KafkaConsumer:
 
             return {
                 "trade": trade,
-                "message": message
+                "message": message,
+                "kafka_metadata": {
+                        "topic": message.topic(),
+                        "partition": message.partition(),
+                        "offset": message.offset() 
+                    }
             }
 
         except (json.JSONDecodeError, UnicodeDecodeError):
