@@ -239,7 +239,7 @@ models:
       - name: batch_id
         tests:
           - not_null
-          
+
   - name: fact_basic_financial_series
     description: >
       Historical annual and quarterly financial metric observations
@@ -284,5 +284,171 @@ models:
           - not_null
 
       - name: batch_id
+        tests:
+          - not_null
+
+
+  - name: fact_recommendations
+    description: >
+      Monthly analyst recommendation snapshots with calculated
+      bullish and bearish counts and sentiment metrics.
+
+    columns:
+      - name: recommendation_key
+        tests:
+          - not_null
+          - unique
+
+      - name: company_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_companies')
+              field: company_key
+
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_dates')
+              field: date_key
+
+      - name: ticker
+        tests:
+          - not_null
+
+      - name: period
+        tests:
+          - not_null
+
+      - name: batch_id
+        tests:
+          - not_null
+
+      - name: total_recommendations
+        tests:
+          - not_null
+
+      - name: bullish_percentage
+        tests:
+          - not_null
+
+      - name: sentiment_score
+        tests:
+          - not_null
+  - name: bridge_company_peers
+    description: >
+      Bridge table representing directional relationships between
+      source companies and their peer companies for each ingestion batch.
+
+    columns:
+      - name: company_peer_key
+        tests:
+          - not_null
+          - unique
+
+      - name: company_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_companies')
+              field: company_key
+
+      - name: peer_company_key
+        description: >
+          Nullable because peer companies may not yet exist in dim_companies.
+
+      - name: ticker
+        tests:
+          - not_null
+
+      - name: peer_ticker
+        tests:
+          - not_null
+
+      - name: batch_id
+        tests:
+          - not_null
+
+      - name: is_peer_company_in_dim
+        tests:
+          - not_null
+
+  - name: fact_company_news
+    description: >
+      Factless fact table containing one row per company,
+      news article, and ingestion batch.
+
+    columns:
+      - name: company_news_key
+        tests:
+          - not_null
+          - unique
+
+      - name: company_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_companies')
+              field: company_key
+
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_dates')
+              field: date_key
+
+      - name: ticker
+        tests:
+          - not_null
+
+      - name: article_id
+        tests:
+          - not_null
+
+      - name: batch_id
+        tests:
+          - not_null
+
+      - name: headline
+        tests:
+          - not_null
+
+      - name: published_at
+        tests:
+          - not_null
+
+  - name: fact_general_news
+    description: >
+      Factless fact table containing one row per general news
+      article and ingestion batch.
+
+    columns:
+      - name: general_news_key
+        tests:
+          - not_null
+          - unique
+
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_dates')
+              field: date_key
+
+      - name: article_id
+        tests:
+          - not_null
+
+      - name: batch_id
+        tests:
+          - not_null
+
+      - name: headline
+        tests:
+          - not_null
+
+      - name: published_at
         tests:
           - not_null

@@ -37,7 +37,6 @@ transformed AS (
         -- Article content
         article.headline::VARCHAR AS headline,
         article.image::VARCHAR AS image_url,
-        article.related::VARCHAR AS related_ticker,
         article.source::VARCHAR AS publisher,
         article.summary::VARCHAR AS summary,
         article.url::VARCHAR AS article_url
