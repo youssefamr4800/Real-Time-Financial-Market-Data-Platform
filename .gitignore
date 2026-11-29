@@ -1,16 +1,145 @@
-# Environment
-.venv/
+
+# ==========================================
+# Environment variables and secrets
+# ==========================================
 .env
+.env.*
+!.env.example
+!.env.template
 
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+.aws/
+
+# Airflow local credentials
+airflow/simple_auth_manager_passwords.json
+
+# ==========================================
 # Python
+# ==========================================
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
 
-# IDE
-.vscode/
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
 
-# Logs
-*.log
+# Python testing and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.dmypy.json
+.pyre/
+.ruff_cache/
+.hypothesis/
 
-# Temporary data
+# Jupyter
+.ipynb_checkpoints/
+
+# ==========================================
+# uv
+# ==========================================
+# Keep uv.lock tracked for reproducible builds
+# uv.lock
+
+# ==========================================
+# Project data
+# ==========================================
 data/raw/
+data/sample/
+data/state/
+
+# Keep directory structure
+!data/raw/.gitkeep
+!data/sample/.gitkeep
+!data/state/.gitkeep
+
+# Large or generated data files
+*.csv
+*.parquet
+*.avro
+*.orc
+*.feather
+*.jsonl
+*.ndjson
+
+# ==========================================
+# Logs
+# ==========================================
+*.log
+logs/
+*.out
+*.err
+
+# ==========================================
+# Airflow
+# ==========================================
+airflow/logs/
+airflow/plugins/*
+!airflow/plugins/.gitkeep
+
+airflow/config/*
+!airflow/config/.gitkeep
+
+# Keep DAGs and Docker-related files tracked
+# airflow/dags/ is intentionally NOT ignored
+
+# ==========================================
+# Docker
+# ==========================================
+docker-compose.override.yml
+*.pid
+*.sock
+
+# ==========================================
+# Kafka
+# ==========================================
+kafka-data/
+kafka-logs/
+data/kafka/
+
+# ==========================================
+# dbt
+# ==========================================
+financial_market_dbt/target/
+financial_market_dbt/dbt_packages/
+financial_market_dbt/logs/
+financial_market_dbt/.user.yml
+
+# ==========================================
+# IDEs and editors
+# ==========================================
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ==========================================
+# Operating system
+# ==========================================
+.Trash-*
+.directory

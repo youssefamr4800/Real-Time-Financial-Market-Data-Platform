@@ -1,5 +1,88 @@
 
+# Basic Airflow configuration for local development.
+#
+# This configuration is intended for local development and testing.
+# Do not use it as-is for a production deployment.
+#
+# We use LocalExecutor, so no Celery worker or Redis service is required.
+#
+# Airflow documentation:
+# https://airflow.apache.org/docs/apache-airflow/3.4.0/howto/docker-compose.html
+
+x-airflow-common:
+  &airflow-common
+
+  # Build a custom Airflow image with our project dependencies.
+  # The Dockerfile must be in the same directory as this file.
+  build:
+    context: .
+    dockerfile: Dockerfile
+
+  image: financial-market-airflow:3.4.0
+
+  environment:
+    &airflow-common-env
+
+    # Airflow executor
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+
+    # PostgreSQL connection for Airflow metadata.
+    # This database is separate from our Redshift warehouse.
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@postgres/airflow
+
+    # Airflow settings
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+
+    # Airflow 3 task execution API.
+    # Tasks running in other Airflow components need to reach the API server.
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "airflow:admin"
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: "/opt/airflow/simple_auth_manager_passwords.json"
+    # Shared JWT configuration for Airflow components.
+    # Development value only. Replace it with a secure secret before deployment.
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW__API_AUTH__JWT_SECRET:-dev_only_change_me}
+    AIRFLOW__API_AUTH__JWT_ISSUER: airflow
+
+    # Project environment variables
+    FINNHUB_API_KEY: ${FINNHUB_API_KEY:?FINNHUB_API_KEY must be set in .env}
+
+    # Make our project modules importable from Airflow DAGs.
+    PYTHONPATH: /opt/airflow/project
+
+  volumes:
+    # Airflow DAGs, logs, plugins, and configuration.
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/logs:/opt/airflow/logs
+    - ./airflow/plugins:/opt/airflow/plugins
+    - ./airflow/config:/opt/airflow/config
+    - ./airflow/simple_auth_manager_passwords.json:/opt/airflow/simple_auth_manager_passwords.json
+    
+    # Project directories.
+    - ./src:/opt/airflow/project/src
+    - ./config:/opt/airflow/project/config
+    - ./data:/opt/airflow/project/data
+    - ./financial_market_dbt:/opt/airflow/project/financial_market_dbt
+
+    # Mount AWS credentials read-only for S3 access.
+    - ${HOME}/.aws:/home/airflow/.aws:ro
+
+  # On Linux, use the host user's UID to avoid permission problems
+  # with files created in mounted directories.
+
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+  restart: unless-stopped
+
+
 services:
+
+  # --------------------------------------------------
+  # Kafka
+  # --------------------------------------------------
+
   kafka:
     image: apache/kafka:latest
     container_name: financial-market-kafka
@@ -23,10 +106,10 @@ services:
       # Controller communication
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
 
-      # Security protocol mapping
+      # Controller quorum configuration
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
 
-      # Controller quorum configuration
+      # Controller quorum
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
 
       # Replication settings for a single-node environment
@@ -40,5 +123,131 @@ services:
     volumes:
       - kafka_data:/var/lib/kafka/data
 
+
+  # --------------------------------------------------
+  # PostgreSQL - Airflow Metadata Database
+  # --------------------------------------------------
+
+  postgres:
+    image: postgres:16
+    container_name: financial-market-airflow-db
+
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+
+    volumes:
+      - airflow_db_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+
+    restart: unless-stopped
+
+
+  # --------------------------------------------------
+  # Airflow Initialization
+  # --------------------------------------------------
+
+  airflow-init:
+    <<: *airflow-common
+
+    container_name: financial-market-airflow-init
+
+    entrypoint: /bin/bash
+
+    command:
+      - -c
+      - |
+        airflow db migrate
+
+    # This service runs once to initialize the metadata database.
+    restart: "no"
+
+
+  # --------------------------------------------------
+  # Airflow API Server
+  # --------------------------------------------------
+
+  airflow-apiserver:
+    <<: *airflow-common
+
+    container_name: financial-market-airflow-apiserver
+
+    command: api-server
+
+    ports:
+      - "8080:8080"
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+
+  # --------------------------------------------------
+  # Airflow Scheduler
+  # --------------------------------------------------
+
+  airflow-scheduler:
+    <<: *airflow-common
+
+    container_name: financial-market-airflow-scheduler
+
+    command: scheduler
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+
+  # --------------------------------------------------
+  # Airflow DAG Processor
+  # --------------------------------------------------
+
+  airflow-dag-processor:
+    <<: *airflow-common
+
+    container_name: financial-market-airflow-dag-processor
+
+    command: dag-processor
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+
+  # --------------------------------------------------
+  # Airflow Triggerer
+  # --------------------------------------------------
+
+  airflow-triggerer:
+    <<: *airflow-common
+
+    container_name: financial-market-airflow-triggerer
+
+    command: triggerer
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+
+# --------------------------------------------------
+# Persistent Volumes
+# --------------------------------------------------
+
 volumes:
   kafka_data:
+  airflow_db_data:

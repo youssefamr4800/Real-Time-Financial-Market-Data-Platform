@@ -20,7 +20,9 @@ class FinnhubClient:
         self,
         api_key: str,
         max_retries: int = 3,
-        base_delay: float = 1
+        base_delay: float = 1,
+        rate_limit_delay: float = 60,
+        min_request_interval: float = 1.1,
     ):
         if not api_key:
             raise ValueError("Finnhub API key is required")
@@ -28,7 +30,20 @@ class FinnhubClient:
         self.api_key = api_key
         self.max_retries = max_retries
         self.base_delay = base_delay
+        self.rate_limit_delay = rate_limit_delay
+        self.min_request_interval = min_request_interval
+
         self.session = requests.Session()
+        self.last_request_time = 0.0
+
+    def _wait_for_rate_limit(self):
+        elapsed = time.monotonic() - self.last_request_time
+        remaining = self.min_request_interval - elapsed
+
+        if remaining > 0:
+            time.sleep(remaining)
+
+        self.last_request_time = time.monotonic()
 
     def get(self, endpoint: str, params: dict | None = None):
 
@@ -40,6 +55,8 @@ class FinnhubClient:
         for attempt in range(self.max_retries + 1):
 
             try:
+                self._wait_for_rate_limit()
+
                 response = self.session.get(
                     url,
                     params=request_params,
@@ -77,6 +94,8 @@ class FinnhubClient:
                 delay = self.base_delay * (2 ** attempt)
 
                 if status_code == 429:
+                    delay = self.rate_limit_delay
+
                     retry_after = error.response.headers.get(
                         "Retry-After"
                     )
