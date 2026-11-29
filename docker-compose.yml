@@ -20,6 +20,8 @@ x-airflow-common:
 
   image: financial-market-airflow:3.4.0
 
+  user: "0:0"
+
   environment:
     &airflow-common-env
 
@@ -38,7 +40,7 @@ x-airflow-common:
     # Tasks running in other Airflow components need to reach the API server.
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "airflow:admin"
-    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: "/opt/airflow/simple_auth_manager_passwords.json"
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: "/tmp/simple_auth_manager_passwords.json"
     # Shared JWT configuration for Airflow components.
     # Development value only. Replace it with a secure secret before deployment.
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW__API_AUTH__JWT_SECRET:-dev_only_change_me}
@@ -46,6 +48,15 @@ x-airflow-common:
 
     # Project environment variables
     FINNHUB_API_KEY: ${FINNHUB_API_KEY:?FINNHUB_API_KEY must be set in .env}
+    REDSHIFT_HOST: ${REDSHIFT_HOST}
+    REDSHIFT_DATABASE: ${REDSHIFT_DATABASE}
+    REDSHIFT_USER: ${REDSHIFT_USER}
+    REDSHIFT_PASSWORD: ${REDSHIFT_PASSWORD}
+
+    # AWS credentials for S3 access.
+    AWS_PROFILE: financial-market-data
+    AWS_SHARED_CREDENTIALS_FILE: /home/airflow/.aws/credentials
+    AWS_CONFIG_FILE: /home/airflow/.aws/config
 
     # Make our project modules importable from Airflow DAGs.
     PYTHONPATH: /opt/airflow/project
@@ -56,9 +67,9 @@ x-airflow-common:
     - ./airflow/logs:/opt/airflow/logs
     - ./airflow/plugins:/opt/airflow/plugins
     - ./airflow/config:/opt/airflow/config
-    - ./airflow/simple_auth_manager_passwords.json:/opt/airflow/simple_auth_manager_passwords.json
-    
+
     # Project directories.
+    - airflow_auth_data:/opt/airflow/auth
     - ./src:/opt/airflow/project/src
     - ./config:/opt/airflow/project/config
     - ./data:/opt/airflow/project/data
@@ -251,3 +262,4 @@ services:
 volumes:
   kafka_data:
   airflow_db_data:
+  airflow_auth_data:
