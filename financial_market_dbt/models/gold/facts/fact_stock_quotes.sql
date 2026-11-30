@@ -47,7 +47,7 @@ joined AS (
 
     FROM quotes AS q
 
-    LEFT JOIN current_companies AS c
+    INNER JOIN current_companies AS c
         ON q.symbol = c.ticker
 
     LEFT JOIN dates AS d

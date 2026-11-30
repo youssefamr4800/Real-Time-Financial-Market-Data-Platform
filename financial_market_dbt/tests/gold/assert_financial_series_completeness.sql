@@ -1,11 +1,13 @@
-
 WITH source_counts AS (
     SELECT
         COUNT(*) AS total_records,
         SUM(
-            CASE WHEN metric_value IS NULL THEN 1 ELSE 0 END
+            CASE WHEN s.metric_value IS NULL THEN 1 ELSE 0 END
         ) AS missing_values
-    FROM {{ ref('stg_basic_financial_series') }}
+    FROM {{ ref('stg_basic_financial_series') }} s
+    INNER JOIN {{ ref('dim_companies') }} c
+        ON s.ticker = c.ticker
+       AND c.is_current = TRUE
 ),
 
 gold_counts AS (

@@ -59,7 +59,33 @@ typed_earnings AS (
 
     FROM expanded_earnings
 
+),
+
+valid_earnings AS (
+
+    SELECT *
+    FROM typed_earnings
+    WHERE is_valid = TRUE
+      AND ticker IS NOT NULL
+      AND data_ticker = ticker
+
+),
+
+ranked_earnings AS (
+
+    SELECT
+        *,
+        ROW_NUMBER() OVER (
+            PARTITION BY ticker, period, fiscal_year, fiscal_quarter
+            ORDER BY
+                ingestion_timestamp DESC,
+                loaded_at DESC
+        ) AS row_num
+
+    FROM valid_earnings
+
 )
 
 SELECT *
-FROM typed_earnings
+FROM ranked_earnings
+WHERE row_num = 1

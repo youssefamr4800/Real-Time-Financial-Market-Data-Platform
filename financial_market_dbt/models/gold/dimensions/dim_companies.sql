@@ -17,6 +17,8 @@ WITH company_versions AS (
 
     FROM {{ ref('company_profiles_snapshot') }}
 
+    WHERE NULLIF(TRIM(ticker), '') IS NOT NULL
+
 ),
 
 final AS (

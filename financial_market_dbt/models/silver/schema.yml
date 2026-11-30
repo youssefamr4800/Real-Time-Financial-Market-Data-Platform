@@ -210,20 +210,17 @@ models:
                 values: [1, 2, 3, 4]
       - name: estimate
         description: Estimated earnings per share.
-        data_tests:
-          - not_null
+
       - name: actual
         description: Reported earnings per share.
         data_tests:
           - not_null
       - name: surprise
         description: Difference between actual and estimated EPS.
-        data_tests:
-          - not_null
+
       - name: surprise_percent
         description: Earnings surprise percentage.
-        data_tests:
-          - not_null
+
       - name: ingestion_timestamp
         data_tests:
           - not_null

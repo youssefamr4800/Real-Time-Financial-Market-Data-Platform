@@ -25,26 +25,39 @@ expanded_recommendations AS (
         LOWER_ATTRIBUTE_NAMES(recommendation) AS recommendation
     FROM source_data AS s,
          s.recommendations AS recommendation
+),
+
+typed_recommendations AS (
+    SELECT
+        ticker,
+        recommendation.symbol::VARCHAR AS data_ticker,
+        batch_id,
+        source,
+        endpoint,
+        ingestion_timestamp,
+        loaded_at,
+
+        recommendation.period::DATE AS period,
+
+        recommendation.strongbuy::INTEGER AS strong_buy,
+        recommendation.buy::INTEGER AS buy,
+        recommendation.hold::INTEGER AS hold,
+        recommendation.sell::INTEGER AS sell,
+        recommendation.strongsell::INTEGER AS strong_sell,
+
+        is_valid,
+        quality_errors
+
+    FROM expanded_recommendations
+),
+
+valid_recommendations AS (
+    SELECT *
+    FROM typed_recommendations
+    WHERE is_valid = TRUE
+      AND ticker IS NOT NULL
+      AND data_ticker = ticker
 )
 
-SELECT
-    ticker,
-    recommendation.symbol::VARCHAR AS data_ticker,
-    batch_id,
-    source,
-    endpoint,
-    ingestion_timestamp,
-    loaded_at,
-
-    recommendation.period::DATE AS period,
-
-    recommendation.strongbuy::INTEGER AS strong_buy,
-    recommendation.buy::INTEGER AS buy,
-    recommendation.hold::INTEGER AS hold,
-    recommendation.sell::INTEGER AS sell,
-    recommendation.strongsell::INTEGER AS strong_sell,
-
-    is_valid,
-    quality_errors
-
-FROM expanded_recommendations
+SELECT *
+FROM valid_recommendations

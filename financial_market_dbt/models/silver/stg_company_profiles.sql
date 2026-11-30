@@ -51,6 +51,9 @@ source_data AS (
         loaded_at
 
     FROM normalized_source
+    WHERE is_valid = TRUE
+    AND NULLIF(TRIM(data.ticker::VARCHAR), '') IS NOT NULL
+    AND NULLIF(TRIM(data.name::VARCHAR), '') IS NOT NULL
 ),
 
 ranked AS (

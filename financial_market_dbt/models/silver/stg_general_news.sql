@@ -42,8 +42,33 @@ transformed AS (
         article.url::VARCHAR AS article_url
 
     FROM source_data
+),
+
+ranked_news AS (
+    SELECT
+        *,
+        ROW_NUMBER() OVER (
+            PARTITION BY article_id
+            ORDER BY ingestion_timestamp DESC, loaded_at DESC
+        ) AS row_num
+    FROM transformed
+    WHERE article_id IS NOT NULL
 )
 
-SELECT *
-FROM transformed
-WHERE article_id IS NOT NULL
+SELECT
+    batch_id,
+    source,
+    endpoint,
+    ingestion_timestamp,
+    loaded_at,
+    article_id,
+    category,
+    published_at_seconds,
+    published_at,
+    headline,
+    image_url,
+    publisher,
+    summary,
+    article_url
+FROM ranked_news
+WHERE row_num = 1

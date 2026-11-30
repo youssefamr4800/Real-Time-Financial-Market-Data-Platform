@@ -82,7 +82,7 @@ final AS (
 
     FROM recommendation_metrics AS recommendations
 
-    LEFT JOIN {{ ref('dim_companies') }} AS company
+    INNER JOIN {{ ref('dim_companies') }} AS company
         ON recommendations.ticker = company.ticker
         AND company.is_current = TRUE
 

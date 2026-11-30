@@ -43,7 +43,7 @@ final AS (
 
     FROM source_data
 
-    LEFT JOIN {{ ref('dim_companies') }} AS company
+    INNER JOIN {{ ref('dim_companies') }} AS company
         ON source_data.ticker = company.ticker
         AND company.is_current = TRUE
 

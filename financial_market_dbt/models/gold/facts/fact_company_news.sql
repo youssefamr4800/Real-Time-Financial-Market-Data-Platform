@@ -41,7 +41,7 @@ enriched_news AS (
 
     FROM company_news AS news
 
-    LEFT JOIN {{ ref('dim_companies') }} AS companies
+    INNER JOIN {{ ref('dim_companies') }} AS companies
         ON news.ticker = companies.ticker
         AND companies.is_current = TRUE
 

@@ -22,7 +22,7 @@ enriched_relationships AS (
         relationships.endpoint,
         relationships.ingestion_timestamp,
         relationships.loaded_at,
-
+        
         CASE
             WHEN peer_company.company_key IS NOT NULL THEN TRUE
             ELSE FALSE
@@ -30,7 +30,7 @@ enriched_relationships AS (
 
     FROM peer_relationships AS relationships
 
-    LEFT JOIN {{ ref('dim_companies') }} AS source_company
+    INNER JOIN {{ ref('dim_companies') }} AS source_company
         ON relationships.ticker = source_company.ticker
         AND source_company.is_current = TRUE
 

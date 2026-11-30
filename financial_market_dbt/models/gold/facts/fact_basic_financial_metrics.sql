@@ -35,7 +35,7 @@ joined AS (
 
     FROM metrics AS m
 
-    LEFT JOIN current_companies AS c
+    INNER JOIN current_companies AS c
         ON UPPER(TRIM(m.ticker)) = UPPER(TRIM(c.ticker))
 
 ),
