@@ -4,7 +4,6 @@ import logging
 import os
 import signal
 import threading
-import time
 
 from datetime import datetime, timezone
 
@@ -58,12 +57,15 @@ def normalize_trade(trade: dict) -> dict:
 
 
 class FinnhubWebSocketIngestion:
+
     def __init__(self):
         self.symbols = load_symbols()
         self.kafka_producer = KafkaProducer()
 
         self.shutdown_event = threading.Event()
         self.ws = None
+
+        self.retry_delay = INITIAL_RETRY_DELAY
 
     def on_open(self, ws):
         """
@@ -73,7 +75,11 @@ class FinnhubWebSocketIngestion:
 
         logger.info("Connected to Finnhub WebSocket")
 
+        # Reset backoff after a successful connection.
+        self.retry_delay = INITIAL_RETRY_DELAY
+
         for symbol in self.symbols:
+
             if self.shutdown_event.is_set():
                 break
 
@@ -86,6 +92,9 @@ class FinnhubWebSocketIngestion:
             logger.info("Subscribed to %s", symbol)
 
     def on_message(self, ws, message):
+        """
+        Process incoming WebSocket messages and publish trades to Kafka.
+        """
 
         if self.shutdown_event.is_set():
             return
@@ -100,17 +109,16 @@ class FinnhubWebSocketIngestion:
             trades = payload.get("data", [])
 
             logger.info(
-                "WEBSOCKET MESSAGE | Trades in message: %d | Payload: %s",
-                len(trades),
+                "WebSocket message received | Trades: %d",
+                len(trades)
+            )
+
+            logger.debug(
+                "WebSocket payload: %s",
                 json.dumps(payload)
             )
 
             for raw_trade in trades:
-
-                logger.info(
-                    "RAW FINNHUB TRADE: %s",
-                    json.dumps(raw_trade)
-                )
 
                 normalized_trade = normalize_trade(raw_trade)
 
@@ -123,13 +131,21 @@ class FinnhubWebSocketIngestion:
                     normalized_trade["data"]["volume"]
                 )
 
+                logger.debug(
+                    "Raw Finnhub trade: %s",
+                    json.dumps(raw_trade)
+                )
+
         except (json.JSONDecodeError, KeyError, TypeError, ValueError):
             logger.exception("Failed to process WebSocket message")
 
         except Exception:
-            logger.exception("Unexpected error while publishing trade to Kafka")
-            
+            logger.exception(
+                "Unexpected error while publishing trade to Kafka"
+            )
+
     def on_error(self, ws, error):
+
         if self.shutdown_event.is_set():
             logger.debug("WebSocket error during shutdown: %s", error)
             return
@@ -137,6 +153,7 @@ class FinnhubWebSocketIngestion:
         logger.error("Finnhub WebSocket error: %s", error)
 
     def on_close(self, ws, close_status_code, close_msg):
+
         logger.warning(
             "Finnhub WebSocket disconnected | Code: %s | Reason: %s",
             close_status_code,
@@ -165,12 +182,11 @@ class FinnhubWebSocketIngestion:
         Reconnect using exponential backoff when the connection drops.
         """
 
-        retry_delay = INITIAL_RETRY_DELAY
-
         logger.info("Starting Finnhub WebSocket ingestion")
         logger.info("Symbols to subscribe: %s", self.symbols)
 
         try:
+
             while not self.shutdown_event.is_set():
 
                 self.ws = self.create_websocket()
@@ -186,7 +202,9 @@ class FinnhubWebSocketIngestion:
                     break
 
                 except Exception:
-                    logger.exception("Unexpected WebSocket connection failure")
+                    logger.exception(
+                        "Unexpected WebSocket connection failure"
+                    )
 
                 finally:
                     self.ws = None
@@ -196,14 +214,17 @@ class FinnhubWebSocketIngestion:
 
                 logger.warning(
                     "Reconnecting in %s seconds...",
-                    retry_delay
+                    self.retry_delay
                 )
 
                 # Wait can be interrupted immediately by shutdown.
-                if self.shutdown_event.wait(retry_delay):
+                if self.shutdown_event.wait(self.retry_delay):
                     break
 
-                retry_delay = min(retry_delay * 2, MAX_RETRY_DELAY)
+                self.retry_delay = min(
+                    self.retry_delay * 2,
+                    MAX_RETRY_DELAY
+                )
 
         finally:
             self.shutdown()
@@ -213,11 +234,10 @@ class FinnhubWebSocketIngestion:
         Stop WebSocket ingestion and flush pending Kafka messages.
         """
 
-        if self.shutdown_event.is_set():
-            logger.info("Cleaning up ingestion resources")
-
-        else:
+        if not self.shutdown_event.is_set():
             self.shutdown_event.set()
+
+        logger.info("Cleaning up ingestion resources")
 
         if self.ws is not None:
             logger.info("Closing Finnhub WebSocket...")
@@ -239,6 +259,7 @@ class FinnhubWebSocketIngestion:
 
 
 def main():
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s - %(levelname)s - %(message)s"
@@ -248,7 +269,9 @@ def main():
 
     # Handle Ctrl+C and termination signals.
     def handle_shutdown(signum, frame):
+
         logger.info("Shutdown signal received: %s", signum)
+
         ingestion.shutdown_event.set()
 
         if ingestion.ws is not None:
