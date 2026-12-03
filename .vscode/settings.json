@@ -1,3 +1,4 @@
 {
-    "python.terminal.useEnvFile": true
+    "python.terminal.useEnvFile": true,
+    "dbt.dbtPythonPathOverride": "/home/youssef/main/Data_Science/Projects/Stock_Market/.venv/bin/python3"
 }

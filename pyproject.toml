@@ -6,9 +6,13 @@ dependencies = [
     "boto3>=1.44.5",
     "confluent-kafka>=2.16.1",
     "dbt-redshift>=1.11.2",
+    "pandas>=3.1.2",
+    "plotly>=7.2.0",
     "psycopg[binary]>=3.3.9",
     "python-dotenv>=1.2.4",
+    "redshift-connector>=2.1.17",
     "requests>=2.34.2",
+    "streamlit>=1.68.0",
     "websocket-client>=1.9.2",
 ]
 
