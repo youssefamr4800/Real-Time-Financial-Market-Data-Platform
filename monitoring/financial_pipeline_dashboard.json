@@ -1,0 +1,1582 @@
+{
+  "id": null,
+  "uid": "financial-pipeline-observability",
+  "title": "Financial Market Data Pipeline - Observability",
+  "description": "Airflow, Kafka consumer and Redshift Gold layer monitoring.",
+  "tags": [
+    "data-engineering",
+    "airflow",
+    "kafka",
+    "redshift"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "timezone": "browser",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "timepicker": {
+    "refresh_intervals": [
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "1h"
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "templating": {
+    "list": [
+      {
+        "name": "ds_prometheus",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "regex": "/^prometheus$/",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "options": []
+      },
+      {
+        "name": "ds_airflow",
+        "label": "Airflow DB",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "regex": "/^grafana-postgresql-airflow$/",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "options": []
+      },
+      {
+        "name": "ds_redshift",
+        "label": "Redshift",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "regex": "/^grafana-postgresql-datasource-redshift$/",
+        "current": {},
+        "hide": 0,
+        "refresh": 1,
+        "options": []
+      },
+      {
+        "name": "job",
+        "label": "Consumer job",
+        "type": "constant",
+        "query": "kafka-consumer",
+        "current": {
+          "text": "kafka-consumer",
+          "value": "kafka-consumer"
+        },
+        "hide": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overall Pipeline Health",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "gauge",
+      "title": "Pipeline Success Rate",
+      "description": "Successful runs / finished runs (success + failed) that ended in the time range.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_airflow}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_airflow}"
+          },
+          "rawSql": "SELECT 100.0 * COUNT(*) FILTER (WHERE state = 'success') / NULLIF(COUNT(*), 0) AS success_rate\nFROM dag_run\nWHERE state IN ('success','failed') AND $__timeFilter(end_date)",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 90
+              },
+              {
+                "color": "green",
+                "value": 99
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percent",
+          "noValue": "No finished runs",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Since Last Successful DAG Run",
+      "description": "Time elapsed since any DAG last succeeded. Ignores the dashboard time range. Adjust thresholds to your schedule.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_airflow}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_airflow}"
+          },
+          "rawSql": "SELECT EXTRACT(EPOCH FROM (NOW() - MAX(end_date)))::double precision AS seconds_ago\nFROM dag_run WHERE state = 'success'",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 86400
+              },
+              {
+                "color": "red",
+                "value": 172800
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "s",
+          "noValue": "Never"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Failed DAG Runs",
+      "description": "DAG runs in state failed that ended in the time range.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_airflow}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_airflow}"
+          },
+          "rawSql": "SELECT COUNT(*) AS failed_runs FROM dag_run\nWHERE state = 'failed' AND $__timeFilter(end_date)",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Kafka Consumer Status",
+      "description": "UP only if Prometheus can scrape the consumer and kafka_consumer_running is 1.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prometheus}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "expr": "max(kafka_consumer_running{job=\"$job\"} * on(instance, job) up{job=\"$job\"}) or vector(0)",
+          "legendFormat": "__auto",
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "RUNNING",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "Airflow Monitoring",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "piechart",
+      "title": "DAG Run Status Distribution",
+      "description": "Runs by state, for runs started in the time range.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_airflow}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_airflow}"
+          },
+          "rawSql": "SELECT state AS metric, COUNT(*) AS runs FROM dag_run\nWHERE $__timeFilter(start_date) AND state IS NOT NULL GROUP BY state ORDER BY state",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": true,
+          "fields": "/^runs$/"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "right",
+          "showLegend": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "success"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "running"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "queued"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "DAG Runs Over Time",
+      "description": "Successful and failed runs, bucketed by end time.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_airflow}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 8,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_airflow}"
+          },
+          "rawSql": "SELECT $__timeGroupAlias(end_date, $__interval),\n  COUNT(*) FILTER (WHERE state = 'success') AS success,\n  COUNT(*) FILTER (WHERE state = 'failed') AS failed\nFROM dag_run\nWHERE state IN ('success','failed') AND $__timeFilter(end_date)\nGROUP BY 1 ORDER BY 1",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "success"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "running"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "queued"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "barchart",
+      "title": "Average DAG Duration",
+      "description": "Mean duration of successful runs per DAG.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_airflow}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_airflow}"
+          },
+          "rawSql": "SELECT dag_id, AVG(EXTRACT(EPOCH FROM (end_date - start_date)))::double precision AS avg_duration\nFROM dag_run\nWHERE state = 'success' AND start_date IS NOT NULL AND $__timeFilter(end_date)\nGROUP BY dag_id ORDER BY avg_duration DESC LIMIT 15",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "barchart",
+      "title": "Slowest Tasks",
+      "description": "Top 10 tasks by average duration of successful task instances.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_airflow}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_airflow}"
+          },
+          "rawSql": "SELECT dag_id || '.' || task_id AS task, AVG(duration)::double precision AS avg_duration\nFROM task_instance\nWHERE state = 'success' AND duration IS NOT NULL AND $__timeFilter(end_date)\nGROUP BY dag_id, task_id ORDER BY avg_duration DESC LIMIT 10",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Failed Tasks",
+      "description": "Latest 50 failed or upstream_failed task instances. Tasks never started have no timestamp and are listed by their DAG run.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_airflow}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_airflow}"
+          },
+          "rawSql": "SELECT COALESCE(ti.end_date, dr.end_date) AS failed_at, ti.dag_id, ti.task_id, ti.state,\n  ti.try_number, ti.duration AS duration_s, ti.run_id\nFROM task_instance ti\nJOIN dag_run dr ON dr.dag_id = ti.dag_id AND dr.run_id = ti.run_id\nWHERE ti.state IN ('failed','upstream_failed')\n  AND $__timeFilter(COALESCE(ti.end_date, dr.end_date))\nORDER BY failed_at DESC LIMIT 50",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "No failed tasks"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Recent DAG Runs",
+      "description": "Latest 50 runs queued or started in the time range.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${ds_airflow}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_airflow}"
+          },
+          "rawSql": "SELECT start_date, dag_id, state, run_type,\n  EXTRACT(EPOCH FROM (COALESCE(end_date, NOW()) - start_date))::double precision AS duration_s, run_id\nFROM dag_run\nWHERE $__timeFilter(COALESCE(start_date, queued_at))\nORDER BY COALESCE(start_date, queued_at) DESC LIMIT 50",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "state"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "success": {
+                        "color": "green"
+                      },
+                      "failed": {
+                        "color": "red"
+                      },
+                      "running": {
+                        "color": "blue"
+                      },
+                      "queued": {
+                        "color": "yellow"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Kafka Monitoring",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Consumer Status",
+      "description": "1 = running and scrapeable, 0 = down.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "expr": "max(kafka_consumer_running{job=\"$job\"} * on(instance, job) up{job=\"$job\"}) or vector(0)",
+          "legendFormat": "running",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 20
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Messages Processed Per Second",
+      "description": "Rate of successfully committed messages.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prometheus}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 34,
+        "w": 16,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "expr": "sum(rate(kafka_messages_processed_total{job=\"$job\"}[$__rate_interval]))",
+          "legendFormat": "messages/s",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "cps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Consumer Batch Size",
+      "description": "Messages waiting in the current batch. This is NOT Kafka consumer lag.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "expr": "max(kafka_consumer_batch_size{job=\"$job\"})",
+          "legendFormat": "batch size",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Batch Processing Duration (P95)",
+      "description": "95th percentile over 5 minutes. Gaps mean no batches were processed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prometheus}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(kafka_batch_processing_seconds_bucket{job=\"$job\"}[5m])))",
+          "legendFormat": "p95",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "S3 Upload Failures",
+      "description": "Failed batch uploads in the selected range (estimated by increase()).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "expr": "round(sum(increase(s3_upload_failures_total{job=\"$job\"}[$__range])))",
+          "legendFormat": "__auto",
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Prometheus Scrape Health",
+      "description": "up = 1 when the last scrape succeeded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prometheus}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 48,
+        "w": 16,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "expr": "up{job=\"$job\"}",
+          "legendFormat": "{{instance}}",
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "UP",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineInterpolation": "stepAfter",
+            "fillOpacity": 20
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 25,
+      "type": "row",
+      "title": "Data Warehouse Monitoring (expand to query Redshift)",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 20,
+          "type": "barchart",
+          "title": "Gold Record Counts",
+          "description": "Row count per Gold table (current totals, ignores time range).",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_redshift}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 55,
+            "w": 12,
+            "h": 10
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "${ds_redshift}"
+              },
+              "rawSql": "SELECT 'fact_stock_quotes' AS table_name, COUNT(*) AS row_count FROM gold.fact_stock_quotes\nUNION ALL\nSELECT 'fact_stock_trades' AS table_name, COUNT(*) AS row_count FROM gold.fact_stock_trades\nUNION ALL\nSELECT 'fact_earnings' AS table_name, COUNT(*) AS row_count FROM gold.fact_earnings\nUNION ALL\nSELECT 'fact_recommendations' AS table_name, COUNT(*) AS row_count FROM gold.fact_recommendations\nUNION ALL\nSELECT 'fact_company_news' AS table_name, COUNT(*) AS row_count FROM gold.fact_company_news\nUNION ALL\nSELECT 'fact_general_news' AS table_name, COUNT(*) AS row_count FROM gold.fact_general_news\nUNION ALL\nSELECT 'fact_basic_financial_metrics' AS table_name, COUNT(*) AS row_count FROM gold.fact_basic_financial_metrics\nUNION ALL\nSELECT 'fact_basic_financial_series' AS table_name, COUNT(*) AS row_count FROM gold.fact_basic_financial_series\nUNION ALL\nSELECT 'bridge_company_peers' AS table_name, COUNT(*) AS row_count FROM gold.bridge_company_peers\nUNION ALL\nSELECT 'dim_companies' AS table_name, COUNT(*) AS row_count FROM gold.dim_companies\nUNION ALL\nSELECT 'dim_dates' AS table_name, COUNT(*) AS row_count FROM gold.dim_dates\nORDER BY row_count DESC",
+              "format": "table",
+              "rawQuery": true,
+              "editorMode": "code"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "showValue": "auto",
+            "legend": {
+              "showLegend": false,
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          },
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "blue",
+                    "value": null
+                  }
+                ]
+              },
+              "mappings": [],
+              "color": {
+                "mode": "palette-classic"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 21,
+          "type": "table",
+          "title": "Gold Freshness and Latest Ingestion",
+          "description": "Latest load timestamp and its age per table. fact_stock_quotes uses ingestion_timestamp. Assumes UTC.",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_redshift}"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 55,
+            "w": 12,
+            "h": 10
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "${ds_redshift}"
+              },
+              "rawSql": "SELECT 'fact_stock_quotes' AS table_name, MAX(ingestion_timestamp) AS latest_ts, DATEDIFF(second, MAX(ingestion_timestamp), GETDATE()) AS age_seconds FROM gold.fact_stock_quotes\nUNION ALL\nSELECT 'fact_stock_trades' AS table_name, MAX(loaded_at) AS latest_ts, DATEDIFF(second, MAX(loaded_at), GETDATE()) AS age_seconds FROM gold.fact_stock_trades\nUNION ALL\nSELECT 'fact_earnings' AS table_name, MAX(loaded_at) AS latest_ts, DATEDIFF(second, MAX(loaded_at), GETDATE()) AS age_seconds FROM gold.fact_earnings\nUNION ALL\nSELECT 'fact_recommendations' AS table_name, MAX(loaded_at) AS latest_ts, DATEDIFF(second, MAX(loaded_at), GETDATE()) AS age_seconds FROM gold.fact_recommendations\nUNION ALL\nSELECT 'fact_company_news' AS table_name, MAX(loaded_at) AS latest_ts, DATEDIFF(second, MAX(loaded_at), GETDATE()) AS age_seconds FROM gold.fact_company_news\nUNION ALL\nSELECT 'fact_general_news' AS table_name, MAX(loaded_at) AS latest_ts, DATEDIFF(second, MAX(loaded_at), GETDATE()) AS age_seconds FROM gold.fact_general_news\nUNION ALL\nSELECT 'fact_basic_financial_metrics' AS table_name, MAX(loaded_at) AS latest_ts, DATEDIFF(second, MAX(loaded_at), GETDATE()) AS age_seconds FROM gold.fact_basic_financial_metrics\nUNION ALL\nSELECT 'fact_basic_financial_series' AS table_name, MAX(loaded_at) AS latest_ts, DATEDIFF(second, MAX(loaded_at), GETDATE()) AS age_seconds FROM gold.fact_basic_financial_series\nUNION ALL\nSELECT 'bridge_company_peers' AS table_name, MAX(loaded_at) AS latest_ts, DATEDIFF(second, MAX(loaded_at), GETDATE()) AS age_seconds FROM gold.bridge_company_peers\nORDER BY age_seconds DESC",
+              "format": "table",
+              "rawQuery": true,
+              "editorMode": "code"
+            }
+          ],
+          "options": {},
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "mappings": [],
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "age_seconds"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "s"
+                  },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "green",
+                          "value": null
+                        },
+                        {
+                          "color": "yellow",
+                          "value": 86400
+                        },
+                        {
+                          "color": "red",
+                          "value": 172800
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 22,
+          "type": "table",
+          "title": "Records by Stock Symbol",
+          "description": "Quotes and trades with event time in the dashboard range.",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_redshift}"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 65,
+            "w": 12,
+            "h": 10
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "${ds_redshift}"
+              },
+              "rawSql": "SELECT ticker, SUM(quotes) AS quotes, SUM(trades) AS trades\nFROM (\n  SELECT ticker, 1 AS quotes, 0 AS trades FROM gold.fact_stock_quotes WHERE $__timeFilter(quote_timestamp)\n  UNION ALL\n  SELECT ticker, 0, 1 FROM gold.fact_stock_trades WHERE $__timeFilter(trade_timestamp)\n) x\nGROUP BY ticker ORDER BY trades DESC, quotes DESC LIMIT 50",
+              "format": "table",
+              "rawQuery": true,
+              "editorMode": "code"
+            }
+          ],
+          "options": {},
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "blue",
+                    "value": null
+                  }
+                ]
+              },
+              "mappings": [],
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 23,
+          "type": "table",
+          "title": "Data Quality Flags",
+          "description": "Rows flagged by columns in Gold (all time). These are not dbt test results.",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${ds_redshift}"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 65,
+            "w": 12,
+            "h": 10
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "${ds_redshift}"
+              },
+              "rawSql": "SELECT 'fact_earnings: is_valid = false' AS check_name, COALESCE(SUM(CASE WHEN is_valid = FALSE THEN 1 ELSE 0 END),0) AS flagged, COUNT(*) AS total FROM gold.fact_earnings\nUNION ALL\nSELECT 'fact_recommendations: is_valid = false', COALESCE(SUM(CASE WHEN is_valid = FALSE THEN 1 ELSE 0 END),0), COUNT(*) FROM gold.fact_recommendations\nUNION ALL\nSELECT 'fact_stock_trades: potential duplicate', COALESCE(SUM(CASE WHEN is_potential_duplicate THEN 1 ELSE 0 END),0), COUNT(*) FROM gold.fact_stock_trades",
+              "format": "table",
+              "rawQuery": true,
+              "editorMode": "code"
+            }
+          ],
+          "options": {},
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "blue",
+                    "value": null
+                  }
+                ]
+              },
+              "mappings": [],
+              "color": {
+                "mode": "thresholds"
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "flagged"
+                },
+                "properties": [
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        {
+                          "color": "green",
+                          "value": null
+                        },
+                        {
+                          "color": "yellow",
+                          "value": 1
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 24,
+          "type": "text",
+          "title": "Not yet monitored",
+          "gridPos": {
+            "x": 0,
+            "y": 75,
+            "w": 24,
+            "h": 4
+          },
+          "options": {
+            "mode": "markdown",
+            "content": "**Bronze and Silver record counts** need their schema and table names (SQL template in the README). **dbt test results** are not stored in any known table."
+          }
+        }
+      ]
+    }
+  ]
+}

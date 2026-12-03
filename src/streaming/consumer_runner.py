@@ -4,11 +4,21 @@ import time
 import uuid
 
 from pathlib import Path
+from time import perf_counter
 
 from src.streaming.kafka_consumer import KafkaConsumer
 from src.storage.jsonl_writer import JSONLWriter
 from src.storage.s3_storage import S3Storage
 from src.storage.upload_manifest import UploadManifest
+
+from src.monitoring.metrics import (
+    MESSAGES_PROCESSED,
+    BATCH_SIZE,
+    BATCH_DURATION,
+    S3_UPLOAD_FAILURES,
+    CONSUMER_RUNNING,
+    start_metrics_server,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -42,14 +52,16 @@ class KafkaConsumerRunner:
         if not batch:
             return
 
+        batch_start = perf_counter()
+
         # 1. Extract trade records
         trades = [
-                    {
-                        **item["trade"],
-                        "kafka_metadata": item["kafka_metadata"]
-                    }
-                    for item in batch
-                ]
+            {
+                **item["trade"],
+                "kafka_metadata": item["kafka_metadata"]
+            }
+            for item in batch
+        ]
 
         last_message = batch[-1]["message"]
 
@@ -87,6 +99,8 @@ class KafkaConsumerRunner:
             )
 
         except Exception:
+            S3_UPLOAD_FAILURES.inc()
+
             logger.exception(
                 "S3 upload failed for batch: %s",
                 batch_id
@@ -109,6 +123,17 @@ class KafkaConsumerRunner:
         # 5. Commit Kafka offset only after durable storage
         self.consumer.commit_message(last_message)
 
+        # 6. Update Prometheus metrics after successful commit
+        MESSAGES_PROCESSED.labels(
+            topic="stock-trades"
+        ).inc(len(batch))
+
+        BATCH_DURATION.observe(
+            perf_counter() - batch_start
+        )
+
+        BATCH_SIZE.set(0)
+
         logger.info(
             "Batch completed | Batch ID: %s | Trades: %d",
             batch_id,
@@ -116,6 +141,10 @@ class KafkaConsumerRunner:
         )
 
     def run(self):
+
+        start_metrics_server(port=8000)
+
+        CONSUMER_RUNNING.set(1)
 
         self.consumer.subscribe()
 
@@ -132,6 +161,7 @@ class KafkaConsumerRunner:
 
                 if result is not None:
                     batch.append(result)
+                    BATCH_SIZE.set(len(batch))
 
                 elapsed = time.monotonic() - last_flush_time
 
@@ -159,8 +189,6 @@ class KafkaConsumerRunner:
         finally:
             try:
                 # Flush remaining messages only on graceful shutdown.
-                # If another error caused the runner to exit,
-                # leave uncommitted messages for Kafka to replay.
                 if shutdown_requested and batch:
                     logger.info("Flushing remaining trades...")
 
@@ -175,6 +203,9 @@ class KafkaConsumerRunner:
                         )
 
             finally:
+                CONSUMER_RUNNING.set(0)
+                BATCH_SIZE.set(0)
+
                 self.consumer.close()
 
             logger.info("Kafka consumer runner stopped")
