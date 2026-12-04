@@ -1,1 +1,17 @@
-[]
+[
+    {
+        "file_path": "data/raw/stock_trades/batch_1b030fe5-5646-4498-885d-898b3a11a2b6.jsonl",
+        "object_key": "raw/stock_trades/batch_1b030fe5-5646-4498-885d-898b3a11a2b6.jsonl",
+        "dataset": "stock_trades"
+    },
+    {
+        "file_path": "data/raw/stock_trades/batch_420e798e-7187-4a2c-852b-fc95468c3a86.jsonl",
+        "object_key": "raw/stock_trades/batch_420e798e-7187-4a2c-852b-fc95468c3a86.jsonl",
+        "dataset": "stock_trades"
+    },
+    {
+        "file_path": "data/raw/stock_trades/batch_52cc2017-7782-4472-acd8-9189d930223d.jsonl",
+        "object_key": "raw/stock_trades/batch_52cc2017-7782-4472-acd8-9189d930223d.jsonl",
+        "dataset": "stock_trades"
+    }
+]

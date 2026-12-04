@@ -6,6 +6,7 @@ from airflow.providers.standard.operators.bash import BashOperator
 PROJECT_DIR = "/opt/airflow/project"
 
 PIPELINES = [
+    ("extract_symbol_universe", "run_symbol_universe_pipeline"),
     ("extract_quotes", "run_quote_pipeline"),
     ("extract_company_profiles", "run_company_profile_pipeline"),
     ("extract_basic_financials", "run_basic_financials_pipeline"),
