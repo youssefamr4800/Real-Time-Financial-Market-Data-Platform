@@ -1,6 +1,6 @@
 # Real-Time Financial Market Data Platform
 
-A data engineering platform that collects US stock market data from [Finnhub](https://finnhub.io/), organizes it through Bronze, Silver and Gold layers in Amazon Redshift, and serves it to an analytics dashboard.
+A data engineering platform that collects US stock market data from [Finnhub](https://finnhub.io/), organizes it through Bronze, Silver and Gold layers in Amazon Redshift, and serves it to an analytics dashboard [Streamlit Demo](https://drive.google.com/file/d/1iq73cyfLLGqZ3ZEzDozgYA_qcP8ElRZA/view?usp=sharing).
 
 `Python` · `Apache Kafka` · `Amazon S3` · `Amazon Redshift` · `dbt` · `Apache Airflow` · `Prometheus` · `Grafana` · `Streamlit` · `Docker Compose`
 
