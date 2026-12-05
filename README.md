@@ -4,7 +4,7 @@ A data engineering platform that collects US stock market data from [Finnhub](ht
 
 `Python` · `Apache Kafka` · `Amazon S3` · `Amazon Redshift` · `dbt` · `Apache Airflow` · `Prometheus` · `Grafana` · `Streamlit` · `Docker Compose`
 
-![Market Overview page of the dashboard](docs/images/streamlit/Market%20Overview1.png)
+![Data Pipeline Architecture](docs/images/architecture/Pipeline%20architecture.png)
 
 ## Table of Contents
 
@@ -394,6 +394,7 @@ The Streamlit "Market Terminal" turns the Gold layer into views for market, comp
 | Market Intelligence | Peers, company comparison, industry coverage |
 | News | Filterable company and market news with volume analytics |
 
+![Market Overview page of the dashboard](docs/images/streamlit/Market%20Overview1.png)
 ![Stock Analysis](docs/images/streamlit/Stock%20Analysis.png)
 ![News](docs/images/streamlit/news.png)
 
