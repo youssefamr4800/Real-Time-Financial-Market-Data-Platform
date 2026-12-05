@@ -119,7 +119,9 @@ final AS (
             THEN MD5(
                 kafka_topic || '|' ||
                 kafka_partition::VARCHAR || '|' ||
-                kafka_offset::VARCHAR
+                kafka_offset::VARCHAR || '|' ||
+                ticker || '|' ||
+                trade_timestamp_ms::VARCHAR
             )
 
             ELSE MD5(

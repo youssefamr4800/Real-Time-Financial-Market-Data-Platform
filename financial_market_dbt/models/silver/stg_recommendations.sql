@@ -57,7 +57,26 @@ valid_recommendations AS (
     WHERE is_valid = TRUE
       AND ticker IS NOT NULL
       AND data_ticker = ticker
+),
+
+ranked_recommendations AS (
+    SELECT
+        *,
+        {{ deduplication_window_functions(
+            ['ticker', 'period', 'batch_id'],
+            [
+                'ingestion_timestamp DESC',
+                'loaded_at DESC',
+                'strong_buy DESC',
+                'buy DESC',
+                'hold DESC',
+                'sell DESC',
+                'strong_sell DESC'
+            ]
+        ) }}
+    FROM valid_recommendations
 )
 
 SELECT *
-FROM valid_recommendations
+FROM ranked_recommendations
+WHERE duplicate_rank = 1

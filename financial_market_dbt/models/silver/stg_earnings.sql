@@ -1,3 +1,4 @@
+
 WITH expanded_earnings AS (
 
     SELECT
@@ -43,7 +44,11 @@ typed_earnings AS (
 
         earning.year::INTEGER AS fiscal_year,
 
-        earning.quarter::INTEGER AS fiscal_quarter,
+        CASE
+            WHEN earning.quarter::INTEGER BETWEEN 1 AND 4
+                THEN earning.quarter::INTEGER
+            ELSE NULL
+        END AS fiscal_quarter,
 
         earning.estimate::DECIMAL(18, 6) AS estimate,
 
@@ -75,12 +80,15 @@ ranked_earnings AS (
 
     SELECT
         *,
-        ROW_NUMBER() OVER (
-            PARTITION BY ticker, period, fiscal_year, fiscal_quarter
-            ORDER BY
-                ingestion_timestamp DESC,
-                loaded_at DESC
-        ) AS row_num
+
+        {{ deduplication_window_functions(
+            ['ticker', 'period'],
+            [
+                "CASE WHEN actual IS NOT NULL AND estimate IS NOT NULL THEN 1 WHEN actual IS NOT NULL THEN 2 ELSE 3 END",
+                'ingestion_timestamp DESC',
+                'loaded_at DESC'
+            ]
+        ) }}
 
     FROM valid_earnings
 
@@ -88,4 +96,4 @@ ranked_earnings AS (
 
 SELECT *
 FROM ranked_earnings
-WHERE row_num = 1
+WHERE duplicate_rank = 1

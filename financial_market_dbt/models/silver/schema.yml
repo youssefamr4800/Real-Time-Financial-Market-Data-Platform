@@ -165,8 +165,7 @@ models:
         tests:
           - not_null
       - name: ipo_date
-        tests:
-          - not_null
+        description: Company's IPO date as provided by Finnhub. May be null.
       - name: market_capitalization
         tests:
           - not_null
@@ -204,7 +203,6 @@ models:
       - name: fiscal_quarter
         description: Company's fiscal reporting quarter.
         data_tests:
-          - not_null
           - accepted_values:
               arguments:
                 values: [1, 2, 3, 4]

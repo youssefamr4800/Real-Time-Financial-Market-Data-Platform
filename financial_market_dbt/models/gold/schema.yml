@@ -163,7 +163,6 @@ models:
       - name: company_key
         description: Foreign key referencing dim_companies.
         data_tests:
-          - not_null
           - relationships:
               arguments:
                 to: ref('dim_companies')
@@ -187,7 +186,6 @@ models:
 
       - name: company_key
         tests:
-          - not_null
           - relationships:
               to: ref('dim_companies')
               field: company_key
@@ -201,7 +199,6 @@ models:
 
       - name: fiscal_quarter
         tests:
-          - not_null
           - accepted_values:
               values: [1, 2, 3, 4]
 

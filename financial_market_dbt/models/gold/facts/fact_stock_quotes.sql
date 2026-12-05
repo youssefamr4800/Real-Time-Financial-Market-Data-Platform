@@ -3,6 +3,7 @@ WITH quotes AS (
 
     SELECT *
     FROM {{ ref('stg_stock_quotes') }}
+    WHERE is_valid = TRUE
 
 ),
 
